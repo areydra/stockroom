@@ -1,0 +1,100 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink-950: #16161a;
+  --color-ink-800: #2a2a31;
+  --color-ink-500: #5c5c66;
+  --color-ink-400: #8f8f99;
+  --color-ink-300: #b8b8c0;
+  --color-white: #ffffff;
+  --color-warm-50: #f7f7f5;
+  --color-warm-100: #f4f4f2;
+  --color-warm-200: #e4e4df;
+  --color-warm-300: #d6d6d0;
+  --color-coral-100: #fdede7;
+  --color-coral-500: #f0552b;
+  --color-coral-600: #d4441c;
+  --color-green-100: #e3f5ea;
+  --color-green-500: #1b7f4b;
+  --color-amber-100: #fbf0d4;
+  --color-amber-500: #8a6100;
+  --color-red-100: #fbe7e4;
+  --color-red-500: #c0342c;
+  --color-skeleton: #ebebe6;
+
+  --text-display: 40px;
+  --text-display--line-height: 44px;
+  --text-display--font-weight: 700;
+  --text-display--letter-spacing: -1.2px;
+  --text-h1: 28px;
+  --text-h1--line-height: 34px;
+  --text-h1--font-weight: 700;
+  --text-h1--letter-spacing: -0.6px;
+  --text-h2: 20px;
+  --text-h2--line-height: 26px;
+  --text-h2--font-weight: 700;
+  --text-h2--letter-spacing: -0.3px;
+  --text-h3: 17px;
+  --text-h3--line-height: 22px;
+  --text-h3--font-weight: 600;
+  --text-h3--letter-spacing: -0.2px;
+  --text-body: 15px;
+  --text-body--line-height: 22px;
+  --text-body--font-weight: 400;
+  --text-body-strong: 15px;
+  --text-body-strong--line-height: 22px;
+  --text-body-strong--font-weight: 600;
+  --text-small: 13px;
+  --text-small--line-height: 18px;
+  --text-small--font-weight: 400;
+  --text-label: 12px;
+  --text-label--line-height: 16px;
+  --text-label--font-weight: 600;
+  --text-label--letter-spacing: 0.2px;
+  --text-caption: 11px;
+  --text-caption--line-height: 14px;
+  --text-caption--font-weight: 500;
+  --text-micro: 10px;
+  --text-micro--line-height: 12px;
+  --text-micro--font-weight: 600;
+  --text-micro--letter-spacing: 0.2px;
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  --radius-8: 8px;
+  --radius-12: 12px;
+  --radius-16: 16px;
+  --radius-24: 24px;
+  --radius-pill: 999px;
+
+  --shadow-sm: 0 1px 2px 0 rgb(22 22 26 / 0.06);
+  --shadow-md: 0 8px 24px 0 rgb(22 22 26 / 0.08);
+  --shadow-lg: 0 24px 48px 0 rgb(22 22 26 / 0.14);
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+
+  body {
+    background-color: var(--color-warm-100);
+    color: var(--color-ink-950);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-coral-500);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
