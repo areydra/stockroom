@@ -2,6 +2,8 @@ import type { ComponentProps } from "react";
 
 import { cn } from "@/lib/cn";
 
+import { FieldHint } from "./FieldHint";
+
 export type FieldInputProps = Omit<ComponentProps<"input">, "id"> & {
   id: string;
   label: string;
@@ -13,28 +15,6 @@ export function fieldDescribedBy(id: string, hint?: string, error?: string): str
   if (error) return `${id}-error`;
   if (hint) return `${id}-hint`;
   return undefined;
-}
-
-export function FieldHint({ id, hint, error }: { id: string; hint?: string; error?: string }) {
-  return (
-    <div className="min-h-3.5">
-      {error ? (
-        <p
-          id={`${id}-error`}
-          className="text-caption text-red-500"
-        >
-          {error}
-        </p>
-      ) : hint ? (
-        <p
-          id={`${id}-hint`}
-          className="text-caption text-ink-400"
-        >
-          {hint}
-        </p>
-      ) : null}
-    </div>
-  );
 }
 
 export function FieldInput({ id, label, hint, error, className, ...props }: FieldInputProps) {

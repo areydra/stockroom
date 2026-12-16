@@ -1,5 +1,7 @@
-import { SkeletonImage } from "./ui/SkeletonImage";
-import { SkeletonText } from "./ui/SkeletonText";
+import { ProductCardSkeleton } from "./ProductCardSkeleton";
+import { ProductPhoneRowSkeleton } from "./ProductPhoneRowSkeleton";
+import { ProductsTableHead } from "./ProductsTableHead";
+import { ProductTableRowSkeleton } from "./ProductTableRowSkeleton";
 
 export type ProductsListSkeletonProps = {
   viewMode?: "table" | "cards";
@@ -10,31 +12,16 @@ const SKELETON_ITEMS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
 export function ProductsListSkeleton({ viewMode = "table" }: ProductsListSkeletonProps) {
   if (viewMode === "cards") {
     return (
-      <div
-        aria-busy="true"
-        className="flex flex-col gap-4"
-      >
-        <span
+      <div aria-busy="true">
+        <p
           role="status"
           className="sr-only"
         >
           Loading products...
-        </span>
-        <ul
-          aria-hidden="true"
-          className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3"
-        >
+        </p>
+        <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {SKELETON_ITEMS.map((item) => (
-            <li
-              key={item}
-              aria-hidden="true"
-              className="flex h-[234px] flex-col gap-3 rounded-16 bg-white p-4 shadow-sm"
-            >
-              <SkeletonImage className="h-30 w-full rounded-12" />
-              <SkeletonText className="w-2/3">Loading</SkeletonText>
-              <SkeletonText className="text-caption">Loading</SkeletonText>
-              <SkeletonText className="mt-auto w-1/3">Loading</SkeletonText>
-            </li>
+            <ProductCardSkeleton key={item} />
           ))}
         </ul>
       </div>
@@ -42,33 +29,39 @@ export function ProductsListSkeleton({ viewMode = "table" }: ProductsListSkeleto
   }
 
   return (
-    <div
-      aria-busy="true"
-      className="flex flex-col gap-4"
-    >
-      <span
+    <div aria-busy="true">
+      <p
         role="status"
         className="sr-only"
       >
         Loading products...
-      </span>
+      </p>
+
+      <div className="hidden overflow-hidden rounded-16 bg-white shadow-sm md:block">
+        <table className="w-full table-fixed border-collapse">
+          <colgroup>
+            <col className="w-[35.5%] lg:w-[39%]" />
+            <col className="w-[15.5%] lg:w-[21%]" />
+            <col className="w-[13%] lg:w-[11%]" />
+            <col className="w-[7%] lg:w-[9.7%]" />
+            <col className="w-[16.3%] lg:w-[10%]" />
+            <col className="w-[12.7%] lg:w-[9.3%]" />
+          </colgroup>
+          <ProductsTableHead />
+          <tbody>
+            {SKELETON_ITEMS.map((item) => (
+              <ProductTableRowSkeleton key={item} />
+            ))}
+          </tbody>
+        </table>
+      </div>
+
       <ul
-        aria-hidden="true"
-        className="divide-y divide-warm-200 rounded-16 bg-white shadow-sm"
+        aria-label="Products"
+        className="flex flex-col gap-3 md:hidden"
       >
         {SKELETON_ITEMS.map((item) => (
-          <li
-            key={item}
-            aria-hidden="true"
-            className="flex h-24 items-center gap-3 px-4 md:h-16"
-          >
-            <SkeletonImage className="size-14 shrink-0 rounded-12 md:size-9 md:rounded-8" />
-            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-              <SkeletonText className="w-40">Loading</SkeletonText>
-              <SkeletonText className="w-24 text-caption">Loading</SkeletonText>
-            </div>
-            <SkeletonText className="hidden w-24 md:block">Loading</SkeletonText>
-          </li>
+          <ProductPhoneRowSkeleton key={item} />
         ))}
       </ul>
     </div>

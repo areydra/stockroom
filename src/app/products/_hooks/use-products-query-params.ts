@@ -41,11 +41,19 @@ export function useProductsQueryParams(
   const hydratingRef = useRef(false);
   const replaceNextRef = useRef(false);
   const lastWrittenRef = useRef<string | null>(null);
+  const categorySlugsRef = useRef(categorySlugs);
+
+  useEffect(
+    function trackCategorySlugs() {
+      categorySlugsRef.current = categorySlugs;
+    },
+    [categorySlugs],
+  );
 
   useEffect(
     function hydrateFiltersFromUrl() {
       const currentUrl = currentUrlOf(pathname, searchString);
-      const parsed = parseUrlParams(new URLSearchParams(searchString), categorySlugs);
+      const parsed = parseUrlParams(new URLSearchParams(searchString), categorySlugsRef.current);
       const current = store.getState().filters;
 
       if (!areFiltersEqual(parsed, current)) {
@@ -60,7 +68,19 @@ export function useProductsQueryParams(
 
       setReady(true);
     },
-    [searchString, categorySlugs, pathname, dispatch, store],
+    [searchString, pathname, dispatch, store],
+  );
+
+  useEffect(
+    function validateCategorySlugAgainstResolvedList() {
+      const slugs = categorySlugsRef.current;
+      if (slugs === null) return;
+      const current = store.getState().filters;
+      if (current.category === null || slugs.includes(current.category)) return;
+      replaceNextRef.current = true;
+      dispatch(hydrateFromUrl({ ...current, category: null }));
+    },
+    [categorySlugs, dispatch, store],
   );
 
   useEffect(

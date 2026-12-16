@@ -2,7 +2,8 @@ import type { ComponentProps } from "react";
 
 import { cn } from "@/lib/cn";
 
-import { FieldHint, fieldDescribedBy } from "./FieldInput";
+import { FieldHint } from "./FieldHint";
+import { fieldDescribedBy } from "./FieldInput";
 
 export type FieldTextareaProps = Omit<ComponentProps<"textarea">, "id"> & {
   id: string;

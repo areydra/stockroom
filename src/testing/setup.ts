@@ -1,11 +1,24 @@
 import { cleanup } from "@testing-library/react";
-import { afterEach, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, vi } from "vitest";
 
 import "@testing-library/jest-dom/vitest";
+
+import { resetRequestLog } from "./msw/handlers";
+import { server } from "./msw/server";
+
+beforeAll(() => {
+  server.listen({ onUnhandledFrame: "error" });
+});
 
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  server.resetHandlers();
+  resetRequestLog();
+});
+
+afterAll(() => {
+  server.close();
 });
 
 if (typeof HTMLDialogElement !== "undefined") {
