@@ -8,7 +8,7 @@ bash scripts/check-secrets.sh
 npm audit --omit=dev --audit-level=high
 
 BASE_URL="${SECURITY_BASE_URL:-}"
-CHECK_PATH="${SECURITY_CHECK_PATH:-}"
+CHECK_PATH="${SECURITY_CHECK_PATH:-products?page=1}"
 PORT="${SECURITY_PORT:-3100}"
 START_LOG="$(mktemp)"
 SERVER_PID=""

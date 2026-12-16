@@ -1,0 +1,23 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+import RootError from "./error";
+
+describe("root error boundary", () => {
+  it("announces the error, focuses the heading and resets from Try again", () => {
+    const reset = vi.fn();
+    render(
+      <RootError
+        error={new Error("boom")}
+        reset={reset}
+      />,
+    );
+
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    const heading = screen.getByRole("heading", { level: 1, name: "Something went wrong" });
+    expect(heading).toHaveFocus();
+
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(reset).toHaveBeenCalledTimes(1);
+  });
+});
