@@ -30,6 +30,10 @@ npm run lint && npm run typecheck && npm run format:check && npm run test && npm
   `noImplicitOverride` are on.
 - Palette tokens only in JSX; no raw hex colours in `className` (enforced by ESLint).
 - Routes may not import another route's private folders (enforced by ESLint about `@/app/*/\*\*/_*`).
+- One component per file: every `.tsx` component file exports exactly one React component;
+  additional components (including skeletons) get their own PascalCase `.tsx` file; non-component
+  helpers may share the file. Orchestration lives in `_hooks/` custom hooks, pure derivations in
+  `_lib/` (gbrain `conventions/frontend-web/structure-and-naming` and `components-and-state`).
 - The Phase 1 scope has no `/products/new` route, no draft save/resume, no Topbar "New product"
   button, no backend, no authentication, no persistence.
 - Where the design file (`Stockroom.figcraft`) and the spec disagree, the spec governs logic,

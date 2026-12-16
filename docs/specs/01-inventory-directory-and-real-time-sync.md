@@ -1725,5 +1725,6 @@ Convention overrides recorded in this phase (also written to the repo `AGENTS.md
 | Flow doc fixed decisions: URL is single source of truth, Redux UI-only, filters not duplicated in Redux | C3C | `Products-Flow-And-Rules.md` §2/§8 fixed decisions |
 | Exact design hexes for text even where contrast is below 4.5:1 | C1B | `routing-errors-and-a11y` §Accessibility contrast rule |
 | RTK Query cache lives in `src/store/api/` instead of `queries/` | 18A | `data-fetching` §Rules examples |
+| One component per file: every `.tsx` component file exports exactly one React component; additional components (including skeletons) get their own `PascalCase.tsx` file; hooks own orchestration, `_lib/` owns pure derivations | Convention clarification, owner approved 2026-12-17 | Extends `structure-and-naming` §One Component Per File and `components-and-state` §Custom Hooks Extraction; no gbrain rule replaced |
 
 No unresolved reviewer findings are present when this table has no `pending` rows.
