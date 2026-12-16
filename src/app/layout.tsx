@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 
 import { Inter } from "next/font/google";
 
+import { StoreProvider } from "@/store/StoreProvider";
+
 import type { Metadata } from "next";
 
 import "./globals.css";
@@ -26,7 +28,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       lang="en"
       className={inter.variable}
     >
-      <body className="bg-warm-100 font-sans text-ink-950 antialiased">{children}</body>
+      <body className="bg-warm-100 font-sans text-ink-950 antialiased">
+        <StoreProvider>{children}</StoreProvider>
+      </body>
     </html>
   );
 }

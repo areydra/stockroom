@@ -1,0 +1,20 @@
+import { configureStore } from "@reduxjs/toolkit";
+
+import { productsApi } from "./api/products-api";
+import { filtersReducer } from "./filters-slice";
+import { uiReducer } from "./ui-slice";
+
+export function makeStore() {
+  return configureStore({
+    reducer: {
+      filters: filtersReducer,
+      ui: uiReducer,
+      api: productsApi.reducer,
+    },
+    middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(productsApi.middleware),
+  });
+}
+
+export type AppStore = ReturnType<typeof makeStore>;
+export type RootState = ReturnType<AppStore["getState"]>;
+export type AppDispatch = AppStore["dispatch"];
