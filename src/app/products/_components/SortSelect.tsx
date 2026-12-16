@@ -106,7 +106,7 @@ export function SortSelect({ className }: SortSelectProps) {
         aria-controls={listboxId}
         onClick={() => (open ? closeMenu(false) : openMenu())}
         onKeyDown={handleTriggerKeyDown}
-        className="flex h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-12 border border-warm-300 bg-white px-3 text-left text-small text-ink-950 focus-visible:ring-2 focus-visible:ring-coral-500 focus-visible:outline-none"
+        className="flex h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-12 border border-warm-200 bg-white pr-[18px] pl-3.5 text-left text-small font-medium text-ink-950 focus-visible:ring-2 focus-visible:ring-coral-500 focus-visible:outline-none"
       >
         <span className="truncate">{sortLabelFor(sort)}</span>
         <Icon

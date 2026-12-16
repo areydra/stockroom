@@ -17,7 +17,10 @@ export function SearchField({ className }: SearchFieldProps) {
     <div className={cn("relative", className)}>
       <Icon
         name="search"
-        className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-500"
+        className={cn(
+          "pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2",
+          value.length > 0 ? "text-ink-950" : "text-ink-400",
+        )}
       />
       <input
         type="search"
@@ -25,7 +28,7 @@ export function SearchField({ className }: SearchFieldProps) {
         placeholder="Search products…"
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="h-11 w-full rounded-12 border border-warm-300 bg-white pr-11 pl-10 text-small text-ink-950 placeholder:text-ink-400 focus-visible:ring-2 focus-visible:ring-coral-500 focus-visible:outline-none [&::-webkit-search-cancel-button]:appearance-none"
+        className="h-11 w-full rounded-12 border border-warm-200 bg-white pr-11 pl-10 text-small text-ink-950 placeholder:text-ink-500 focus-visible:ring-2 focus-visible:ring-coral-500 focus-visible:outline-none [&::-webkit-search-cancel-button]:appearance-none"
       />
       {value.length > 0 ? (
         <button

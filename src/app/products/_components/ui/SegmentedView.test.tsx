@@ -30,6 +30,23 @@ describe("SegmentedView", () => {
     );
   });
 
+  it("renders an icon and label for each segment", () => {
+    const { container } = render(
+      <SegmentedView
+        ariaLabel="View"
+        options={options}
+        value="table"
+        onChange={() => undefined}
+      />,
+    );
+
+    const buttons = screen.getAllByRole("button");
+    expect(buttons).toHaveLength(2);
+    expect(container.querySelectorAll("button svg")).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "Table view" })).toHaveTextContent("Table");
+    expect(screen.getByRole("button", { name: "Cards view" })).toHaveTextContent("Cards");
+  });
+
   it("reports the chosen segment", async () => {
     const onChange = vi.fn();
     render(
