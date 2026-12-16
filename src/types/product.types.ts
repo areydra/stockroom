@@ -112,3 +112,10 @@ export type DeleteProductResponse = {
   id: number;
   title: string;
 };
+
+export type FiltersState = {
+  search: string;
+  category: string | null;
+  sort: SortValue | null;
+  page: number;
+};
