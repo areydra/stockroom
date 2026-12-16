@@ -70,6 +70,47 @@
   --shadow-sm: 0 1px 2px 0 rgb(22 22 26 / 0.06);
   --shadow-md: 0 8px 24px 0 rgb(22 22 26 / 0.08);
   --shadow-lg: 0 24px 48px 0 rgb(22 22 26 / 0.14);
+
+  --animate-drawer-in: drawer-slide-in 240ms cubic-bezier(0.2, 0, 0, 1);
+  --animate-drawer-out: drawer-slide-out 200ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  --animate-drawer-backdrop-in: drawer-backdrop-in 240ms ease-out;
+  --animate-drawer-backdrop-out: drawer-backdrop-out 200ms ease-in forwards;
+
+  @keyframes drawer-slide-in {
+    from {
+      transform: translateX(100%);
+    }
+    to {
+      transform: translateX(0);
+    }
+  }
+
+  @keyframes drawer-slide-out {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(100%);
+    }
+  }
+
+  @keyframes drawer-backdrop-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes drawer-backdrop-out {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
+  }
 }
 
 @layer base {
@@ -109,6 +150,14 @@
   }
 }
 
+dialog[data-drawer-state="open"]::backdrop {
+  animation: drawer-backdrop-in 240ms ease-out;
+}
+
+dialog[data-drawer-state="closing"]::backdrop {
+  animation: drawer-backdrop-out 200ms ease-in forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -117,5 +166,9 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  dialog[data-drawer-state]::backdrop {
+    animation: none !important;
   }
 }

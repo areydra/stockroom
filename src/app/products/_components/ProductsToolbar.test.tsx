@@ -28,6 +28,35 @@ describe("ProductsToolbar", () => {
     expect(screen.getByRole("button", { name: "Cards view" })).toBeInTheDocument();
   });
 
+  it("renders the category and sort controls and the phone Filters button", () => {
+    renderToolbar();
+
+    expect(screen.getByRole("button", { name: "All categories" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Default" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Filters" })).toBeInTheDocument();
+  });
+
+  it("opens the phone filter drawer, applies a staged change, and restores focus on Escape", async () => {
+    const store = renderToolbar();
+    const filtersButton = screen.getByRole("button", { name: "Filters" });
+
+    fireEvent.click(filtersButton);
+    await screen.findByRole("dialog", { name: "Filters" });
+    await screen.findByRole("option", { name: "Laptops" });
+    fireEvent.click(screen.getByRole("option", { name: "Laptops" }));
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+
+    expect(store.getState().filters.category).toBe("laptops");
+    expect(screen.queryByRole("dialog", { name: "Filters" })).not.toBeInTheDocument();
+
+    fireEvent.click(filtersButton);
+    const reopened = await screen.findByRole("dialog", { name: "Filters" });
+    fireEvent.keyDown(reopened, { key: "Escape" });
+
+    expect(screen.queryByRole("dialog", { name: "Filters" })).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(filtersButton);
+  });
+
   it("updates Redux search after the debounce and toggles only the view mode", () => {
     vi.useFakeTimers();
     const store = renderToolbar();
