@@ -156,6 +156,21 @@ export async function installMockApi(
       return;
     }
 
+    if (method === "POST" && url.pathname === "/products/add") {
+      const body = (await request.postDataJSON()) as Record<string, unknown>;
+      record.body = body;
+      controls.records.push(record);
+      await delay(controls.mutationDelayMs);
+      await route.fulfill(
+        jsonResponse(201, {
+          id: 195,
+          title: typeof body.title === "string" ? body.title : "",
+          price: typeof body.price === "number" ? body.price : 0,
+        }),
+      );
+      return;
+    }
+
     controls.records.push(record);
 
     if (method === "GET") await delay(readDelayMs);
