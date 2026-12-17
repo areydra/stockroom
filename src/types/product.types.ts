@@ -1,6 +1,6 @@
-export type SortValue = "price_asc" | "price_desc" | "title_asc" | "title_desc" | "rating_desc";
+export type SortValue = "price_asc" | "price_desc" | "title_asc" | "title_desc";
 
-export type SortField = "price" | "title" | "rating";
+export type SortField = "price" | "title";
 
 export type SortOrder = "asc" | "desc";
 

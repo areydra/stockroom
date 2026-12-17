@@ -5,7 +5,6 @@ export const SORT_VALUES: readonly SortValue[] = [
   "price_desc",
   "title_asc",
   "title_desc",
-  "rating_desc",
 ];
 
 export type SearchParamsLike = {

@@ -69,7 +69,6 @@ describe("buildQueryPlan: server cases", () => {
       price_desc: { sortBy: "price", order: "desc" },
       title_asc: { sortBy: "title", order: "asc" },
       title_desc: { sortBy: "title", order: "desc" },
-      rating_desc: { sortBy: "rating", order: "desc" },
     };
 
     for (const value of Object.keys(expected) as SortValue[]) {
@@ -126,14 +125,14 @@ describe("buildQueryPlan: client cases", () => {
   it("uses the search endpoint with limit 0 for all three filters", () => {
     expect(
       buildQueryPlan(
-        filters({ search: "phone", category: "smartphones", sort: "rating_desc", page: 4 }),
+        filters({ search: "phone", category: "smartphones", sort: "title_asc", page: 4 }),
       ),
     ).toEqual({
       endpoint: "searchProducts",
       args: { q: "phone", limit: 0 },
       mode: "client",
       clientFilter: { category: "smartphones" },
-      clientSort: { field: "rating", order: "desc" },
+      clientSort: { field: "title", order: "asc" },
     });
   });
 });
@@ -162,13 +161,10 @@ describe("applyClientStage", () => {
     expect(result.products.map((item) => item.id)).toEqual([3, 1]);
   });
 
-  it("sorts price descending and rating descending", () => {
+  it("sorts price descending", () => {
     expect(
       applyClientStage(items, filters({ sort: "price_desc" })).products.map((i) => i.id),
     ).toEqual([1, 2, 3]);
-    expect(
-      applyClientStage(items, filters({ sort: "rating_desc" })).products.map((i) => i.id),
-    ).toEqual([2, 1, 3]);
   });
 
   it("sorts titles case-insensitively and breaks ties by id", () => {

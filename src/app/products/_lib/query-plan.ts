@@ -114,9 +114,7 @@ function compareField(a: Product, b: Product, field: SortField): number {
   if (field === "title") {
     return a.title.localeCompare(b.title, "en", { sensitivity: "base" });
   }
-  const aValue = field === "price" ? a.price : a.rating;
-  const bValue = field === "price" ? b.price : b.rating;
-  return aValue - bValue;
+  return a.price - b.price;
 }
 
 export function applyClientStage(

@@ -17,7 +17,7 @@ function renderSort(store = makeStore()) {
 }
 
 describe("SortSelect", () => {
-  it("renders the Default trigger and expands the six-option Sort by listbox", () => {
+  it("renders the Default trigger and expands the five-option Sort by listbox", () => {
     renderSort();
     const trigger = screen.getByRole("button", { name: "Default" });
 
@@ -34,7 +34,6 @@ describe("SortSelect", () => {
       "Price: high → low",
       "Name: A → Z",
       "Name: Z → A",
-      "Rating: high → low",
     ]);
     expect(screen.getByRole("option", { name: "Default" })).toHaveAttribute(
       "aria-selected",

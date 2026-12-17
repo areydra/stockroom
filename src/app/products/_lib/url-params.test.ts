@@ -51,7 +51,8 @@ describe("parseUrlParams", () => {
 
   it("drops an invalid sort and keeps every valid sort", () => {
     expect(parseUrlParams(query("sort=popular")).sort).toBeNull();
-    for (const value of ["price_asc", "price_desc", "title_asc", "title_desc", "rating_desc"]) {
+    expect(parseUrlParams(query("sort=rating_desc")).sort).toBeNull();
+    for (const value of ["price_asc", "price_desc", "title_asc", "title_desc"]) {
       expect(parseUrlParams(query(`sort=${value}`)).sort).toBe(value);
     }
   });
@@ -112,7 +113,7 @@ describe("serializeFilters", () => {
   });
 
   it("round-trips through parseUrlParams", () => {
-    const source = "search=apple+phone&category=smartphones&sort=rating_desc&page=4";
+    const source = "search=apple+phone&category=smartphones&sort=title_asc&page=4";
     const parsed = parseUrlParams(query(source));
     expect(serializeFilters(parsed)).toBe(source);
     expect(parseUrlParams(query(serializeFilters(parsed)))).toEqual(parsed);

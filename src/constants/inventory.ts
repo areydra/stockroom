@@ -23,5 +23,4 @@ export const SORT_OPTIONS: readonly SortOption[] = [
   { value: "price_desc", label: "Price: high → low", sortBy: "price", order: "desc" },
   { value: "title_asc", label: "Name: A → Z", sortBy: "title", order: "asc" },
   { value: "title_desc", label: "Name: Z → A", sortBy: "title", order: "desc" },
-  { value: "rating_desc", label: "Rating: high → low", sortBy: "rating", order: "desc" },
 ];
