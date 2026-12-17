@@ -304,9 +304,8 @@ sequenceDiagram
    uppercase caption `SPECIAL HANDLING · REQUIRED BECAUSE FRAGILE IS CHECKED`, checkbox `Hazardous
    material disclaimer` (hint `Required when special handling is on`; must be checked; error
    `Hazardous material disclaimer must be checked`), and textarea `Special shipping notes` (hint
-   `Minimum 10 characters`; required trimmed 10–1000; errors `Shipping notes are required`,
-   `Shipping notes must be at least 10 characters`, `Shipping notes must be at most 1000
-   characters`). Unchecking fragile hides both fields, clears their errors, and preserves their stored values
+   `Minimum 10 characters`; required trimmed min 10; errors `Shipping notes are required`,
+   `Shipping notes must be at least 10 characters`). Unchecking fragile hides both fields, clears their errors, and preserves their stored values
    (`false`/`""` or previously entered text) in `ProductWizardFormValues` for draft/restore; both
    keys are omitted from the request mapping. Actions: `Back` (keeps values, no validation) and Primary `Review`
    (validates Step 3; invalid focuses first invalid field, does not advance).
@@ -772,18 +771,18 @@ on `/products/new`, and local branches for `isSessionLocal` products below.
 | Field | Type | Required | Constraints / source |
 |---|---|---|---|
 | `title` | string | yes | Trimmed, 3–100 characters from Step 1 Product title |
-| `brand` | string | yes | Trimmed, 1–60 characters from Step 1 Brand |
+| `brand` | string | yes | Trimmed, required from Step 1 Brand |
 | `category` | string | yes | One slug returned by `GET /products/categories`; Step 1 Category select |
-| `description` | string | yes | Trimmed, 20–2000 characters from Step 1 Description |
-| `price` | number | yes | Greater than 0, at most 2 decimals from Step 2 Base price |
+| `description` | string | yes | Trimmed, required, min 20 characters from Step 1 Description |
+| `price` | number | yes | Greater than 0 from Step 2 Base price |
 | `stock` | number | yes | Integer ≥ 0 from Step 2 Stock quantity |
-| `discountPercentage` | number | yes | 0–99, at most 2 decimals; blank Discount (%) becomes `0` |
-| `variations` | `Variation[]` | yes | May be empty; each `{ color: string (trimmed 1–30), size: string (trimmed 1–20), sku: string matching ^SKU-[A-Z]{3}-[0-9]{4}$, extraPrice: number ≥ 0 at most 2 decimals }`; `sku` unique case-insensitively across rows; blank `extraPrice` becomes `0` |
+| `discountPercentage` | number | yes | 0–99; blank Discount (%) becomes `0` |
+| `variations` | `Variation[]` | yes | May be empty; each `{ color: string (trimmed), size: string (trimmed), sku: string matching ^SKU-[A-Z]{3}-[0-9]{4}$, extraPrice: number }`; `sku` unique case-insensitively across rows; blank `extraPrice` becomes `0` |
 | `weight` | number | yes | Greater than 0 (kg) from Step 3 |
 | `dimensions` | `{ width: number; height: number; depth: number }` | yes | Each greater than 0 (cm) from Step 3 |
 | `requiresSpecialHandling` | boolean | yes | Step 3 checkbox; default `false` |
 | `hazardousMaterialDisclaimer` | boolean | conditional | Present and `true` only when `requiresSpecialHandling` is true; omitted otherwise |
-| `specialShippingNotes` | string | conditional | Present only when `requiresSpecialHandling` is true; trimmed 10–1000 characters; omitted otherwise |
+| `specialShippingNotes` | string | conditional | Present only when `requiresSpecialHandling` is true; trimmed min 10 characters; omitted otherwise |
 
 No `id`, `sku`, `rating`, `thumbnail`, `availabilityStatus`, `isSessionLocal` or review fields are
 sent. The request is the union of every Step 1–3 field after validation; it has no `supplier` field.
@@ -1378,8 +1377,11 @@ The shared schema is one source for Create and Edit. It is the concatenation of 
 `pricingStockSchema` and `shippingSchema` from `src/lib/product-wizard-schema.ts`; the step triggers
 and manual focus logic match Phase 1 §8.6. Owner 3A changes only the SKU pattern to
 `/^SKU-[A-Z]{3}-[0-9]{4}$/` (and existing tests/hints/examples to use 3-letter examples such as
-`SKU-RED-1001`); every other rule/message is unchanged. Empty required inputs fail with the exact
-messages below; fields preserve entered values after every error.
+`SKU-RED-1001`). Owner decision 18A aligns validation to the Feature 2 requirement only: no
+brand/description/shipping-notes maximum lengths, no price/discount decimal caps, variation
+Color/Size optional, and no Extra price validation; the messages below reflect that amendment.
+Empty required inputs fail with the exact messages below; fields preserve entered values after every
+error.
 
 **Step 1 — Basic info.** At 1024px dialog/form card width the inner width is 976px: Product title is
 full width; Brand and Category are two 476px columns; Description is a full-width textarea.
@@ -1387,19 +1389,19 @@ full width; Brand and Category are two 476px columns; Description is a full-widt
 | Field | Control | Label / hint | Rules and error messages |
 |---|---|---|---|
 | Product title | text input | `Product title`; hint `3–100 characters` | Trimmed, required, 3–100 chars. `Title is required`; `Title must be at least 3 characters`; `Title must be at most 100 characters` |
-| Brand | text input | `Brand` | Trimmed, required, 1–60 chars (Phase 1 rule; requirement required string). `Brand is required`; `Brand must be at most 60 characters` |
+| Brand | text input | `Brand` | Trimmed, required string. `Brand is required` |
 | Category | searchable select using `getCategories` | `Category`; placeholder `Select a category` | Required slug from `GET /products/categories`, no All categories. `Select a category`. Categories loading → menu loading rows; categories error → inline `Couldn't load categories` + Retry, select disabled; no submit without a slug |
-| Description | textarea | `Description`; hint `Minimum 20 characters` | Trimmed, required, 20–2000 chars. `Description is required`; `Description must be at least 20 characters`; `Description must be at most 2000 characters` |
+| Description | textarea | `Description`; hint `Minimum 20 characters` | Trimmed, required, min 20 chars. `Description is required`; `Description must be at least 20 characters` |
 
 **Step 2 — Pricing & stock and Variations.** Base price, Stock quantity and Discount sit in three
 equal 309px columns; Variations is below in the same card.
 
 | Field | Control | Label / hint | Rules and error messages |
 |---|---|---|---|
-| Base price | numeric input `inputMode="decimal"` with `$` prefix | `Base price`; hint `Required, greater than 0` | Required number > 0, at most 2 decimals. `Price must be greater than 0`; `Price can have at most 2 decimal places` |
+| Base price | numeric input `inputMode="decimal"` with `$` prefix | `Base price`; hint `Required, greater than 0` | Required number > 0. `Price must be greater than 0` |
 | Stock quantity | numeric input `inputMode="numeric"` | `Stock quantity`; hint `Whole number, 0 or more` | Required whole number ≥ 0. `Stock quantity must be a whole number, 0 or more` |
-| Discount (%) | optional numeric input `inputMode="decimal"` | `Discount (%)`; hint `Optional, 0–99` | Blank → 0 in request. Else number 0–99 with at most 2 decimals. `Discount must be between 0 and 99` |
-| Variations | `useFieldArray` rows: Color, Size, SKU code, Extra price, Remove icon button; Add variation button | Heading `Variations`; hint `One row per variation. SKU format: SKU-XXX-0000, duplicate codes are rejected.`; column heads `COLOR`, `SIZE`, `SKU CODE`, `EXTRA PRICE`; button `+ Add variation` | Array may be empty. Each row: Color required trimmed 1–30 (`Color is required`, `Color must be at most 30 characters`); Size required trimmed 1–20 (`Size is required`, `Size must be at most 20 characters`); SKU required trimmed and matching `^SKU-[A-Z]{3}-[0-9]{4}$` (`Use SKU-XXX-0000` when empty/malformed; example valid `SKU-RED-1001`, invalid `SKU-GR-1003`); duplicate trimmed, case-insensitive SKU across rows attaches `Duplicate SKU code` to the later row via custom Yup test; Extra price defaults to 0, number ≥ 0 with at most 2 decimals (`Extra price must be 0 or more`). Add appends blank row and focuses Color; Remove deletes only that row; no reorder |
+| Discount (%) | optional numeric input `inputMode="decimal"` | `Discount (%)`; hint `Optional, 0–99` | Blank → 0 in request. Else number 0–99. `Discount must be between 0 and 99` |
+| Variations | `useFieldArray` rows: Color, Size, SKU code, Extra price, Remove icon button; Add variation button | Heading `Variations`; hint `One row per variation. SKU format: SKU-XXX-0000, duplicate codes are rejected.`; column heads `COLOR`, `SIZE`, `SKU CODE`, `EXTRA PRICE`; button `+ Add variation` | Array may be empty. Each row: Color optional trimmed string; Size optional trimmed string; SKU required trimmed and matching `^SKU-[A-Z]{3}-[0-9]{4}$` (`Use SKU-XXX-0000` when empty/malformed; example valid `SKU-RED-1001`, invalid `SKU-GR-1003`); duplicate trimmed, case-insensitive SKU across rows attaches `Duplicate SKU code` to the later row via custom Yup test; Extra price optional trimmed string (no validation; blank defaults to 0). Add appends blank row and focuses Color; Remove deletes only that row; no reorder |
 
 **Step 3 — Shipping.** Weight alone in one 309px cell; Width, Height and Depth in a three-column row;
 the fragile checkbox is full width; conditional fields exist only when fragile is checked.
@@ -1412,7 +1414,7 @@ the fragile checkbox is full width; conditional fields exist only when fragile i
 | Depth (cm) | numeric input | `Depth (cm)`; hint `Required, greater than 0` | Required number > 0. `Depth must be greater than 0` |
 | Requires special fragile handling | checkbox | `Requires special fragile handling`; hint `Hazardous declaration and shipping notes become mandatory` | Boolean, default false. Checking reveals conditional block; unchecking hides it, clears conditional errors, preserves its values in form state, and omits both keys from requests |
 | Hazardous material disclaimer | checkbox, rendered only when fragile is checked | `Hazardous material disclaimer`; hint `Required when special handling is on`; panel caption `SPECIAL HANDLING · REQUIRED BECAUSE FRAGILE IS CHECKED` | When fragile is true, must be checked (`Hazardous material disclaimer must be checked`). When false, hidden from DOM, optional in schema, and omitted from requests/payloads; the form value remains a boolean key |
-| Special shipping notes | textarea, rendered only when fragile is checked | `Special shipping notes`; hint `Minimum 10 characters` | When fragile is true, required trimmed 10–1000 chars (`Shipping notes are required`; `Shipping notes must be at least 10 characters`; `Shipping notes must be at most 1000 characters`). When false, hidden from DOM, optional in schema, omitted from requests/payloads, and retained as a string key in form values |
+| Special shipping notes | textarea, rendered only when fragile is checked | `Special shipping notes`; hint `Minimum 10 characters` | When fragile is true, required trimmed min 10 chars (`Shipping notes are required`; `Shipping notes must be at least 10 characters`). When false, hidden from DOM, optional in schema, omitted from requests/payloads, and retained as a string key in form values |
 
 `yup.when("requiresSpecialHandling", …)` makes the last two fields mandatory only when
 `requiresSpecialHandling` is true. On uncheck, `clearErrors` runs for both conditional fields; the
@@ -1560,18 +1562,19 @@ Verification uses Vitest, RTL and MSW unless another method is named. Every crit
    `Select a category` and `Description must be at least 20 characters` inline, sets
    `aria-invalid=true`/`aria-describedby`, focuses the first invalid control in title → brand →
    category → description order, stays on Step 1, sends zero API requests and saves no queue. Back
-   does not exist; valid values advance to Step 2. Title 101 chars and description 20 chars boundary
-   cases pass/fail respectively.
+   does not exist; valid values advance to Step 2. Title 101 chars fails and description 20 chars
+   passes; brand longer than 60 chars and description longer than 2000 chars are accepted per
+   owner validation decision 18A.
 6. **Step 2 pricing, stock and variations.** Step 2 accepts price `19.99`, stock `0`, blank
-   discount (maps to 0) and zero variations; rejects price `0`, price with 3 decimals, stock `1.5`,
-   stock `-1`, discount `100` and discount `1.234` with the exact §8.6 messages. `+ Add variation`
-   appends a row and focuses Color; Remove deletes only that row; rows are reorder-free. A row with
-   valid `SKU-RED-1001` is accepted; `SKU-GR-1003` and `sku-red-1001` fail with
-   `Use SKU-XXX-0000`; a second `sku-red-1001` row fails with `Duplicate SKU code` on the later row;
-   the invalid/duplicate row's SKU hint carries the message and row pitch is 100; first invalid
-   control focus order is price → stock → discount → variation color/size/sku/extraPrice. Back
-   preserves all values without validating. The same 3-letter rule rejects `SKU-GR-1003` in the
-   shared Edit form/tests and accepts `SKU-RED-1001`.
+   discount (maps to 0) and zero variations; accepts price `12.345` and discount `1.234` per owner
+   validation decision 18A; rejects price `0`, stock `1.5`, stock `-1` and discount `100` with the
+   exact §8.6 messages. `+ Add variation` appends a row and focuses Color; Remove deletes only that
+   row; rows are reorder-free. A row with valid `SKU-RED-1001`, blank Color/Size and negative Extra
+   price is accepted; `SKU-GR-1003` and `sku-red-1001` fail with `Use SKU-XXX-0000`; a second
+   `sku-red-1001` row fails with `Duplicate SKU code` on the later row; the invalid/duplicate row's
+   SKU hint carries the message and row pitch is 100; first invalid control focus order is price →
+   stock → discount → variation SKU. Back preserves all values without validating. The same
+   3-letter rule rejects `SKU-GR-1003` in the shared Edit form/tests and accepts `SKU-RED-1001`.
 7. **Step 3 conditional rules.** Weight/Width/Height/Depth each require a number > 0 and show the
    exact messages; Back preserves values. With fragile unchecked, Hazardous material disclaimer and
    Special shipping notes are absent from the DOM, still present as keys in `ProductWizardFormValues`
@@ -1580,7 +1583,8 @@ Verification uses Vitest, RTL and MSW unless another method is named. Every crit
    Checking fragile reveals the warm-50 panel with caption `SPECIAL HANDLING · REQUIRED BECAUSE
    FRAGILE IS CHECKED`; Review without checking hazardous shows
    `Hazardous material disclaimer must be checked`; notes `Fragile.` shows
-   `Shipping notes must be at least 10 characters`; focusing first invalid stops the step. Fixing
+   `Shipping notes must be at least 10 characters`; notes longer than 1000 chars are accepted per
+   owner validation decision 18A; focusing first invalid stops the step. Fixing
    both advances to Review; unchecking fragile hides both, clears their errors, and omits them again.
 8. **Review and navigation.** Step 4 renders three cards with headings `1 - Basic information`,
    `2 - Pricing & variations`, `3 - Shipping & supplier` (owner 14; no supplier inputs anywhere),
@@ -1915,6 +1919,7 @@ criteria it satisfies. Dependencies are listed in the last column.
 | owner (post-task 9 amendment) | Decision | R7 accepted session limitation excluded session rows from search/category/sort | Superseded for search/category/sort by owner request: `sessionLocalCreated` + `toFullListPlan` + session overlay implemented in commit `165aa69`; §4.6, §5.4, §8.1/§8.2, AC19–AC21 and §11 updated; default page 2+ retained-row limitation stays |
 | owner (post-task 9 amendment) | Decision | Session product SKU used `SKU-NEW-nnnn` | Superseded by owner request: DummyJSON-style `CAT-BRD-TITLE-NNN` built by `src/lib/product-sku.ts` (commit `9ca49ed`); §4.4, §6.1, §6.3, §8.1/§8.2, AC15/18/21, §11 updated; variation `SKU-XXX-0000` unchanged |
 | owner (post-task 9 refactor) | Structure | Directory private modules lived under `src/app/products/_components`, `_hooks`, `_lib`; parent `loading.tsx` wrapped `/products/new` | Moved `/products` page/loading and directory modules into `src/app/products/(directory)/` (commit `727b769`); parent `products/error.tsx` still covers both routes; loading boundary scoped so `/products/new` shows only its own skeleton; paths synced throughout this spec |
+| owner (post-audit validation amendment) | Decision | Validation enforced extra constraints beyond Feature 2: brand max 60, description max 2000, price/discount 2-decimal caps, variation color/size required and max lengths, extra-price ≥ 0 and decimal cap, shipping notes max 1000 | Removed in `src/lib/product-wizard-schema.ts` per owner request to follow Feature 2 only (decision 18A); Feature 2 minimal rules and SKU/duplicate/fragile rules remain; §4.2, §5.2, §8.6, AC5–AC7 updated; Category control and string-backed numeric inputs unchanged |
 
 Owner decisions locked for Phase 2 (source of truth; recorded here and in `AGENTS.md` by task 12):
 
@@ -1937,6 +1942,7 @@ Owner decisions locked for Phase 2 (source of truth; recorded here and in `AGENT
 | Session-local rows participate in search/category/sort views: `sessionLocalCreated` flag + `toFullListPlan` full-list query + cached default-page overlay with title search, category filter, shared sort comparator and combined pagination | 15A | Supersedes R7 accepted limitation for search/category/sort; default unfiltered page 2+ still uses server `skip=(page-1)*12` and does not include session rows |
 | Product-level session SKU uses the DummyJSON-style `CAT-BRD-TITLE-NNN` pattern (category/brand/title 3-letter codes + 3-digit session sequence; `BRD`/`PRD` fallbacks) | 16A | Supersedes `SKU-NEW-nnnn`; variation SKU rule `SKU-XXX-0000` unchanged |
 | Directory route files and private modules colocate under the `(directory)` route group; `/products/loading.tsx` scopes to `/products` and `/products/new` keeps its own loading boundary | 17A | Clean boundaries per owner request; `products/error.tsx` remains one parent boundary for both routes |
+| Validation follows the Feature 2 requirement only: title 3–100, required brand/category/description min 20, price > 0, integer stock ≥ 0, optional discount 0–99, SKU pattern and duplicate test, shipping positive numbers, fragile-conditional hazardous/min-10 notes; no extra max/decimal/optional-field rules | 18A | Owner audit clarification; supersedes earlier §5.2/§8.6/§10 extra constraints; RHF keeps numeric fields as strings with request-time number conversion and Category remains the existing API-fed listbox |
 
 Phase 2 convention overrides to record (also in `AGENTS.md` task 12):
 
