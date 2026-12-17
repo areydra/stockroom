@@ -302,7 +302,7 @@ describe("ProductsDirectory", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
 
     await waitFor(() => {
-      expect(screen.getByText("Essence Mascara Updated")).toBeInTheDocument();
+      expect(screen.getAllByText("Essence Mascara Updated").length).toBeGreaterThan(0);
     });
     expect(screen.getAllByText("Saving…").length).toBeGreaterThan(0);
     await waitFor(() => expect(releasePatch).not.toBeNull());
