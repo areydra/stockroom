@@ -4,6 +4,7 @@ import { Provider } from "react-redux";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { makeStore } from "@/store";
+import { productsApi } from "@/store/api/products-api";
 import { PRODUCT_FIXTURES } from "@/testing/fixtures/products";
 import { API_ORIGIN, getRequestLog, recordRequest } from "@/testing/msw/handlers";
 import { server } from "@/testing/msw/server";
@@ -46,7 +47,26 @@ describe("ProductsDirectory", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Loading products...");
   });
 
-  it("debounces the search into Redux and mirrors it to the URL once", () => {
+  it("renders from a cached priming default page without a render loop", async () => {
+    const store = makeStore();
+    await store.dispatch(productsApi.endpoints.getProducts.initiate({ limit: 12, skip: 0 }));
+    await store.dispatch(productsApi.endpoints.getCategories.initiate());
+    const requestsBeforeRender = getRequestLog().length;
+
+    render(
+      <Provider store={store}>
+        <ProductsDirectory />
+      </Provider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getAllByRole("row").length).toBeGreaterThan(1);
+    });
+    expect(screen.getAllByRole("row")).toHaveLength(13);
+    expect(getRequestLog().length).toBe(requestsBeforeRender);
+  });
+
+  it("debounces the search into Redux and mirrors it to the URL once", async () => {
     vi.useFakeTimers();
     const store = makeStore();
     render(

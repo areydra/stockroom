@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 
 import { useProductCategories } from "@/hooks/use-product-categories";
@@ -33,12 +33,7 @@ export type ProductsResultsModel = {
   retry: () => void;
 };
 
-function sameSlugs(previous: readonly string[] | null, next: readonly string[] | null): boolean {
-  if (previous === next) return true;
-  if (previous === null || next === null) return false;
-  if (previous.length !== next.length) return false;
-  return previous.every((slug, index) => slug === next[index]);
-}
+const INITIAL_REPORT_KEY = "";
 
 export function useProductsResultsModel({
   plan,
@@ -58,21 +53,17 @@ export function useProductsResultsModel({
   const derivedTotal =
     pageData === undefined ? null : clientStage !== null ? clientStage.total : pageData.total;
 
+  const planKey = JSON.stringify(plan);
+  const reportKey = JSON.stringify([planKey, derivedTotal, categorySlugs]);
+  const reportedMetaRef = useRef(INITIAL_REPORT_KEY);
+
   useEffect(
     function reportDirectoryMeta() {
-      const planKey = JSON.stringify(plan);
-      onMeta((previous) => {
-        if (
-          previous.planKey === planKey &&
-          previous.total === derivedTotal &&
-          sameSlugs(previous.categorySlugs, categorySlugs)
-        ) {
-          return previous;
-        }
-        return { planKey, total: derivedTotal, categorySlugs };
-      });
+      if (reportedMetaRef.current === reportKey) return;
+      reportedMetaRef.current = reportKey;
+      onMeta({ planKey, total: derivedTotal, categorySlugs });
     },
-    [plan, derivedTotal, categorySlugs, onMeta],
+    [reportKey, planKey, derivedTotal, categorySlugs, onMeta],
   );
 
   const totalPages = derivedTotal === null ? 1 : getTotalPages(derivedTotal);
