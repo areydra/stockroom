@@ -1,9 +1,14 @@
 // @vitest-environment node
-import { describe, expect, it } from "vitest";
+import { http, HttpResponse } from "msw";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { RawProduct } from "@/types/product.types";
+import { makeStore } from "@/store";
+import { API_ORIGIN, getRequestRecords } from "@/testing/msw/handlers";
+import { server } from "@/testing/msw/server";
+import type { CreateProductRequest, RawProduct } from "@/types/product.types";
 
 import {
+  productsApi,
   toCategories,
   toDeleteProductResponse,
   toProduct,
@@ -197,5 +202,76 @@ describe("toUpdateProductResponse", () => {
         requiresSpecialHandling: false,
       }),
     ).toEqual({ id: 4, title: "Fallback title", price: 9.99 });
+  });
+});
+
+const CREATE_REQUEST: CreateProductRequest = {
+  title: "Spec Probe Widget",
+  brand: "ProbeCo",
+  category: "smartphones",
+  description: "A sturdy probe widget for testing the create endpoint.",
+  price: 19.99,
+  stock: 7,
+  discountPercentage: 5,
+  variations: [{ color: "Red", size: "M", sku: "SKU-RED-1001", extraPrice: 2.5 }],
+  weight: 0.5,
+  dimensions: { width: 10, height: 20, depth: 30 },
+  requiresSpecialHandling: false,
+};
+
+function dispatchCreate(store: ReturnType<typeof makeStore>) {
+  return store.dispatch(productsApi.endpoints.createProduct.initiate({ request: CREATE_REQUEST }));
+}
+
+describe("createProduct", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("posts the validated request body and accepts the partial 201 echo as ok", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0.9);
+    const store = makeStore();
+    const subscription = dispatchCreate(store);
+
+    expect(await subscription.unwrap()).toEqual({ ok: true });
+    expect(getRequestRecords()).toEqual([
+      { method: "POST", pathname: "/products/add", search: "", body: CREATE_REQUEST },
+    ]);
+  });
+
+  it("treats any 2xx response with an empty or non-JSON body as success", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0.9);
+    server.use(
+      http.post(`${API_ORIGIN}/products/add`, () => new HttpResponse("", { status: 201 })),
+    );
+    const first = dispatchCreate(makeStore());
+    expect(await first.unwrap()).toEqual({ ok: true });
+
+    server.use(
+      http.post(`${API_ORIGIN}/products/add`, () => new HttpResponse("not json", { status: 200 })),
+    );
+    const second = dispatchCreate(makeStore());
+    expect(await second.unwrap()).toEqual({ ok: true });
+  });
+
+  it("draws the simulated failure before any network call", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0.1);
+    const subscription = dispatchCreate(makeStore());
+
+    await expect(subscription.unwrap()).rejects.toEqual({ kind: "simulated" });
+    expect(getRequestRecords()).toEqual([]);
+  });
+
+  it("normalizes non-2xx and network failures", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0.9);
+    server.use(
+      http.post(`${API_ORIGIN}/products/add`, () => new HttpResponse(null, { status: 500 })),
+    );
+    const httpFailure = dispatchCreate(makeStore());
+    await expect(httpFailure.unwrap()).rejects.toEqual({ kind: "http", status: 500 });
+
+    server.use(http.post(`${API_ORIGIN}/products/add`, () => HttpResponse.error()));
+    const networkFailure = dispatchCreate(makeStore());
+    await expect(networkFailure.unwrap()).rejects.toMatchObject({ kind: "network" });
   });
 });

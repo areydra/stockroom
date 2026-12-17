@@ -10,7 +10,7 @@ import { useProductCategories } from "@/hooks/use-product-categories";
 import { useProductWizardCategory, useProductWizardForm } from "@/hooks/use-product-wizard-form";
 import { cn } from "@/lib/cn";
 import { getCategoryLabelForValue } from "@/lib/product-category-options";
-import { productToFormDefaults, toUpdateProductRequest } from "@/lib/product-wizard-defaults";
+import { productToFormDefaults, toProductRequest } from "@/lib/product-wizard-defaults";
 import type { ProductWizardFormValues, ProductWizardStep } from "@/lib/product-wizard-schema";
 import type { Product, UpdateProductRequest } from "@/types/product.types";
 
@@ -133,7 +133,7 @@ export function EditProductDialog({ product, onClose, onSave }: EditProductDialo
     isDesktop && dialogHeight !== null ? { height: `${dialogHeight}px` } : undefined;
 
   function handleSaveSubmit(values: ProductWizardFormValues) {
-    const request = toUpdateProductRequest(values);
+    const request = toProductRequest(values);
     requestClose(() => onSave(request));
   }
 

@@ -1,6 +1,6 @@
 import type { Product, UpdateProductRequest } from "@/types/product.types";
 
-import { stockToAvailabilityStatus } from "./availability";
+import { stockToAvailabilityStatus } from "./product-availability";
 
 export function buildOptimisticProduct(previous: Product, request: UpdateProductRequest): Product {
   const base: Product = {
@@ -27,6 +27,7 @@ export function buildOptimisticProduct(previous: Product, request: UpdateProduct
     thumbnail: previous.thumbnail,
     variations: request.variations.map((variation) => ({ ...variation })),
     requiresSpecialHandling: request.requiresSpecialHandling,
+    ...(previous.isSessionLocal ? { isSessionLocal: true } : {}),
   };
 
   if (!request.requiresSpecialHandling) return base;

@@ -127,6 +127,33 @@ export function patchProductUpdate(store: AppStore, next: Product): CachePatch {
   return collectUndo(undos);
 }
 
+function isDefaultFirstPageArgs(args: unknown): args is GetProductsArgs {
+  if (typeof args !== "object" || args === null) return false;
+  const candidate = args as { limit?: unknown; skip?: unknown; sortBy?: unknown; order?: unknown };
+  if (candidate.limit !== 12) return false;
+  if (candidate.skip !== undefined && candidate.skip !== 0) return false;
+  if (candidate.sortBy !== undefined || candidate.order !== undefined) return false;
+  return true;
+}
+
+export function patchProductCreate(store: AppStore, product: Product): CachePatch {
+  const entry = readCachedListEntries(store).find(
+    (candidate) =>
+      candidate.endpointName === "getProducts" && isDefaultFirstPageArgs(candidate.args),
+  );
+  if (!entry) return { undo() {} };
+  if (entry.data.products.some((item) => item.id === product.id)) return { undo() {} };
+
+  const result = dispatchListUpdate(store, entry, (draft) => {
+    if (draft.products.some((item) => item.id === product.id)) return;
+    draft.products.unshift({ ...product });
+    draft.total += 1;
+  });
+
+  if (result.patches.length === 0) return { undo() {} };
+  return collectUndo([() => result.undo()]);
+}
+
 export function patchProductDelete(store: AppStore, productId: number): CachePatch {
   const undos: (() => void)[] = [];
 

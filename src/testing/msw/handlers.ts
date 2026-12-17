@@ -129,4 +129,21 @@ export const handlers = [
     if (!existing) return new HttpResponse(null, { status: 404 });
     return HttpResponse.json(existing);
   }),
+  http.post(`${API_ORIGIN}/products/add`, async ({ request }) => {
+    const body = (await request.json()) as Record<string, unknown>;
+    recordRequest(request, body);
+    return HttpResponse.json(
+      {
+        id: 195,
+        title: body.title,
+        price: body.price,
+        stock: body.stock,
+        description: body.description,
+        brand: body.brand,
+        category: body.category,
+        discountPercentage: body.discountPercentage,
+      },
+      { status: 201 },
+    );
+  }),
 ];

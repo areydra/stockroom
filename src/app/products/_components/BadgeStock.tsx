@@ -1,7 +1,6 @@
 import { Badge } from "@/components/ui/Badge";
+import { getAvailabilityBadge } from "@/lib/product-availability";
 import type { AvailabilityStatus } from "@/types/product.types";
-
-import { getAvailabilityBadge } from "../_lib/availability";
 
 export type BadgeStockProps = {
   status: AvailabilityStatus | null;

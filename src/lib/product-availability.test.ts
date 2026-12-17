@@ -4,7 +4,7 @@ import {
   getAvailabilityBadge,
   getStockCountBadge,
   stockToAvailabilityStatus,
-} from "./availability";
+} from "./product-availability";
 
 describe("getAvailabilityBadge", () => {
   it("maps the three API statuses to labels and tones", () => {

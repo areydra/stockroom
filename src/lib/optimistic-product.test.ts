@@ -70,6 +70,14 @@ describe("buildOptimisticProduct", () => {
     expect(buildOptimisticProduct(unknown, request({ stock: 5 })).availabilityStatus).toBeNull();
   });
 
+  it("preserves isSessionLocal for session-created products and omits it for API products", () => {
+    const local = buildOptimisticProduct({ ...previous, isSessionLocal: true }, request());
+    expect(local.isSessionLocal).toBe(true);
+
+    const api = buildOptimisticProduct(previous, request());
+    expect("isSessionLocal" in api).toBe(false);
+  });
+
   it("keeps conditional shipping fields only when special handling is enabled", () => {
     const next = buildOptimisticProduct(
       previous,

@@ -5,7 +5,7 @@ import type { Product } from "@/types/product.types";
 import {
   EMPTY_PRODUCT_FORM_VALUES,
   productToFormDefaults,
-  toUpdateProductRequest,
+  toProductRequest,
 } from "./product-wizard-defaults";
 
 const PRODUCT: Product = {
@@ -70,9 +70,9 @@ describe("product-wizard-defaults", () => {
     });
   });
 
-  it("builds the UpdateProductRequest including conditional fragile keys when fragile is on", () => {
+  it("builds the shared product request including conditional fragile keys when fragile is on", () => {
     expect(
-      toUpdateProductRequest({
+      toProductRequest({
         ...productToFormDefaults(PRODUCT),
         title: "  New title  ",
         brand: "  Essence  ",
@@ -97,7 +97,7 @@ describe("product-wizard-defaults", () => {
   });
 
   it("omits conditional fragile keys and maps a blank discount to 0 when fragile is off", () => {
-    const request = toUpdateProductRequest({
+    const request = toProductRequest({
       ...productToFormDefaults(PRODUCT),
       requiresSpecialHandling: false,
       hazardousMaterialDisclaimer: true,
@@ -109,5 +109,50 @@ describe("product-wizard-defaults", () => {
     expect(request.discountPercentage).toBe(0);
     expect("hazardousMaterialDisclaimer" in request).toBe(false);
     expect("specialShippingNotes" in request).toBe(false);
+  });
+});
+
+describe("toProductRequest", () => {
+  it("trims strings, maps numbers, turns blank optionals into 0, and omits conditional keys when fragile is off", () => {
+    const request = toProductRequest({
+      ...productToFormDefaults(PRODUCT),
+      title: "  New title  ",
+      brand: "  Essence  ",
+      description: "  A long enough product description for validation.  ",
+      discount: "",
+      variations: [{ color: " Red ", size: " M ", sku: " SKU-RED-1001 ", extraPrice: "" }],
+      requiresSpecialHandling: false,
+      hazardousMaterialDisclaimer: true,
+      specialShippingNotes: "Leftover notes text",
+    });
+
+    expect(request).toEqual({
+      title: "New title",
+      brand: "Essence",
+      category: "beauty",
+      description: "A long enough product description for validation.",
+      price: 9.99,
+      stock: 99,
+      discountPercentage: 0,
+      variations: [{ color: "Red", size: "M", sku: "SKU-RED-1001", extraPrice: 0 }],
+      weight: 1,
+      dimensions: { width: 10, height: 20, depth: 30 },
+      requiresSpecialHandling: false,
+    });
+    expect("hazardousMaterialDisclaimer" in request).toBe(false);
+    expect("specialShippingNotes" in request).toBe(false);
+  });
+
+  it("includes the hazardous declaration and trimmed notes only when fragile is on", () => {
+    const request = toProductRequest({
+      ...productToFormDefaults(PRODUCT),
+      requiresSpecialHandling: true,
+      hazardousMaterialDisclaimer: false,
+      specialShippingNotes: "  Handle with care.  ",
+    });
+
+    expect(request.requiresSpecialHandling).toBe(true);
+    expect(request.hazardousMaterialDisclaimer).toBe(true);
+    expect(request.specialShippingNotes).toBe("Handle with care.");
   });
 });

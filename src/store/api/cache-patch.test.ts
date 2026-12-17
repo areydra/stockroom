@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { makeStore } from "@/store";
 import type { Product } from "@/types/product.types";
 
-import { patchProductDelete, patchProductUpdate } from "./cache-patch";
+import { patchProductCreate, patchProductDelete, patchProductUpdate } from "./cache-patch";
 import { productsApi } from "./products-api";
 
 function product(overrides: Partial<Product> = {}): Product {
@@ -126,5 +126,103 @@ describe("patchProductDelete", () => {
         store.getState(),
       ).data?.total,
     ).toBe(1);
+  });
+
+  it("handles negative session ids in update and delete patches", async () => {
+    const store = makeStore();
+    await seed(store);
+    const local = product({ id: -1, sku: "SKU-NEW-0001", isSessionLocal: true });
+    const created = patchProductCreate(store, local);
+    const updated = product({ ...local, title: "Renamed local", isSessionLocal: true });
+    const update = patchProductUpdate(store, updated);
+
+    const afterUpdate = productsApi.endpoints.getProducts.select({ limit: 12 })(
+      store.getState(),
+    ).data;
+    expect(afterUpdate?.products[0]).toEqual(updated);
+    expect(afterUpdate?.products[0]?.isSessionLocal).toBe(true);
+
+    const removal = patchProductDelete(store, -1);
+    const afterDelete = productsApi.endpoints.getProducts.select({ limit: 12 })(
+      store.getState(),
+    ).data;
+    expect(afterDelete?.products.map((item) => item.id)).toEqual([1, 2]);
+    expect(afterDelete?.total).toBe(20);
+
+    removal.undo();
+    expect(
+      productsApi.endpoints.getProducts.select({ limit: 12 })(store.getState()).data?.products[0]
+        ?.title,
+    ).toBe("Renamed local");
+    update.undo();
+    created.undo();
+  });
+});
+
+describe("patchProductCreate", () => {
+  it("prepends the session product to the default page without dropping cached rows and increments total", async () => {
+    const store = makeStore();
+    await seed(store);
+    const created = product({ id: -1, sku: "SKU-NEW-0001", isSessionLocal: true });
+
+    const patch = patchProductCreate(store, created);
+
+    const list = productsApi.endpoints.getProducts.select({ limit: 12 })(store.getState()).data;
+    expect(list?.products.map((item) => item.id)).toEqual([-1, 1, 2]);
+    expect(list?.total).toBe(21);
+    expect(list?.skip).toBe(0);
+    expect(list?.limit).toBe(12);
+    expect(
+      productsApi.endpoints.searchProducts.select({ q: "essence", limit: 0 })(store.getState()).data
+        ?.products,
+    ).toHaveLength(1);
+    expect(
+      productsApi.endpoints.getProductsByCategory.select({ slug: "beauty", limit: 12 })(
+        store.getState(),
+      ).data?.products,
+    ).toHaveLength(1);
+
+    patch.undo();
+    const restored = productsApi.endpoints.getProducts.select({ limit: 12 })(store.getState()).data;
+    expect(restored?.products.map((item) => item.id)).toEqual([1, 2]);
+    expect(restored?.total).toBe(20);
+  });
+
+  it("is a no-op when the id is already present in the cached page", async () => {
+    const store = makeStore();
+    await seed(store);
+    const created = product({ id: -1, sku: "SKU-NEW-0001", isSessionLocal: true });
+    patchProductCreate(store, created);
+
+    const second = patchProductCreate(store, created);
+    const list = productsApi.endpoints.getProducts.select({ limit: 12 })(store.getState()).data;
+    expect(list?.products.filter((item) => item.id === -1)).toHaveLength(1);
+    expect(list?.total).toBe(21);
+
+    second.undo();
+    expect(
+      productsApi.endpoints.getProducts.select({ limit: 12 })(store.getState()).data?.total,
+    ).toBe(21);
+  });
+
+  it("returns a no-op undo when no default getProducts page is cached or only sorted pages exist", async () => {
+    const store = makeStore();
+    const created = product({ id: -1, sku: "SKU-NEW-0001", isSessionLocal: true });
+
+    expect(() => patchProductCreate(store, created).undo()).not.toThrow();
+
+    await store.dispatch(
+      productsApi.util.upsertQueryData(
+        "getProducts",
+        { limit: 12, skip: 0, sortBy: "price", order: "asc" },
+        page([product()]),
+      ),
+    );
+    patchProductCreate(store, created);
+    expect(
+      productsApi.endpoints.getProducts
+        .select({ limit: 12, skip: 0, sortBy: "price", order: "asc" })(store.getState())
+        .data?.products.map((item) => item.id),
+    ).toEqual([1]);
   });
 });

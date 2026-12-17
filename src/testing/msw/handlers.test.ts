@@ -81,4 +81,41 @@ describe("MSW contract handlers", () => {
       expect(record.search).not.toContain("order=");
     }
   });
+
+  it("returns 201 with the partial echo for POST /products/add and records the body", async () => {
+    const body = {
+      title: "Spec Probe Widget",
+      brand: "ProbeCo",
+      category: "smartphones",
+      description: "A sturdy probe widget for testing the create endpoint.",
+      price: 19.99,
+      stock: 7,
+      discountPercentage: 5,
+      variations: [{ color: "Red", size: "M", sku: "SKU-RED-1001", extraPrice: 2.5 }],
+      weight: 0.5,
+      dimensions: { width: 10, height: 20, depth: 30 },
+      requiresSpecialHandling: false,
+    };
+    const response = await fetch(`${API_ORIGIN}/products/add`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const echoed = (await response.json()) as Record<string, unknown>;
+
+    expect(response.status).toBe(201);
+    expect(echoed).toEqual({
+      id: 195,
+      title: body.title,
+      price: body.price,
+      stock: body.stock,
+      description: body.description,
+      brand: body.brand,
+      category: body.category,
+      discountPercentage: body.discountPercentage,
+    });
+    expect(getRequestRecords()).toEqual([
+      { method: "POST", pathname: "/products/add", search: "", body },
+    ]);
+  });
 });

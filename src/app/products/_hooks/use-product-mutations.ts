@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 
 import { formatPrice } from "@/lib/format-price";
+import { buildOptimisticProduct } from "@/lib/optimistic-product";
 import type { AppStore } from "@/store";
 import { patchProductDelete, patchProductUpdate } from "@/store/api/cache-patch";
 import { useDeleteProductMutation, useUpdateProductMutation } from "@/store/api/products-api";
@@ -13,8 +14,6 @@ import type {
 } from "@/store/api/products-api";
 import { useAppStore } from "@/store/typed-hooks";
 import type { DeleteProductResponse, Product, UpdateProductRequest } from "@/types/product.types";
-
-import { buildOptimisticProduct } from "../_lib/optimistic-product";
 
 import { useToastQueue } from "./use-toast-queue";
 

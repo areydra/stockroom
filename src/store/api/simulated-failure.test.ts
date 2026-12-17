@@ -1,6 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { drawMutationFailure, normalizeApiError } from "./simulated-failure";
+import {
+  drawMutationFailure,
+  normalizeApiError,
+  simulateSessionMutation,
+} from "./simulated-failure";
 
 describe("drawMutationFailure", () => {
   it("rejects only when the draw is below 0.2", () => {
@@ -8,6 +12,24 @@ describe("drawMutationFailure", () => {
     expect(drawMutationFailure(() => 0)).toBe(true);
     expect(drawMutationFailure(() => 0.2)).toBe(false);
     expect(drawMutationFailure(() => 0.99)).toBe(false);
+  });
+});
+
+describe("simulateSessionMutation", () => {
+  it("draws once and rejects with a simulated ApiError below 0.2", async () => {
+    const random = vi.fn(() => 0.1);
+
+    await expect(simulateSessionMutation({ id: -1 }, random)).rejects.toEqual({
+      kind: "simulated",
+    });
+    expect(random).toHaveBeenCalledTimes(1);
+  });
+
+  it("resolves the value on a microtask when the draw passes", async () => {
+    const random = vi.fn(() => 0.9);
+
+    await expect(simulateSessionMutation({ id: -1 }, random)).resolves.toEqual({ id: -1 });
+    expect(random).toHaveBeenCalledTimes(1);
   });
 });
 

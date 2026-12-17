@@ -38,6 +38,7 @@ export type Product = {
   requiresSpecialHandling: boolean;
   hazardousMaterialDisclaimer?: boolean;
   specialShippingNotes?: string;
+  isSessionLocal?: boolean;
 };
 
 export type Category = {
@@ -106,6 +107,12 @@ export type UpdateProductRequest = {
   requiresSpecialHandling: boolean;
   hazardousMaterialDisclaimer?: boolean;
   specialShippingNotes?: string;
+};
+
+export type CreateProductRequest = UpdateProductRequest;
+
+export type CreateProductResponse = {
+  ok: true;
 };
 
 export type DeleteProductResponse = {

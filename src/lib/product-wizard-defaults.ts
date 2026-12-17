@@ -49,7 +49,7 @@ export function productToFormDefaults(product: Product): ProductWizardFormValues
   };
 }
 
-export function toUpdateProductRequest(values: ProductWizardFormValues): UpdateProductRequest {
+export function toProductRequest(values: ProductWizardFormValues): UpdateProductRequest {
   const request: UpdateProductRequest = {
     title: values.title.trim(),
     brand: values.brand.trim(),

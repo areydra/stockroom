@@ -11,6 +11,16 @@ export function drawMutationFailure(random: () => number = Math.random): boolean
   return random() < SIMULATED_FAILURE_RATE;
 }
 
+export function simulateSessionMutation<T>(
+  value: T,
+  random: () => number = Math.random,
+): Promise<T> {
+  if (drawMutationFailure(random)) {
+    return Promise.reject({ kind: "simulated" } satisfies ApiError);
+  }
+  return Promise.resolve().then(() => value);
+}
+
 function isApiError(value: unknown): value is ApiError {
   if (typeof value !== "object" || value === null) return false;
   const kind = (value as { kind?: unknown }).kind;

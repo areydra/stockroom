@@ -4,6 +4,8 @@ import { API_BASE_URL } from "@/constants/inventory";
 import type {
   AvailabilityStatus,
   Category,
+  CreateProductRequest,
+  CreateProductResponse,
   DeleteProductResponse,
   GetProductsArgs,
   GetProductsByCategoryArgs,
@@ -59,6 +61,23 @@ export type UpdateProductResponse = {
   id: number;
   title: string;
   price: number;
+};
+
+/** Raw DummyJSON echo shape for POST /products/add; reference only, the app ignores the body. */
+export type RawAddedProduct = {
+  id?: number;
+  title?: string;
+  price?: number;
+  stock?: number;
+  description?: string;
+  brand?: string;
+  category?: string;
+  discountPercentage?: number;
+  [key: string]: unknown;
+};
+
+export type CreateProductArgs = {
+  request: CreateProductRequest;
 };
 
 const AVAILABILITY_STATUSES: readonly string[] = ["In Stock", "Low Stock", "Out of Stock"];
@@ -221,16 +240,36 @@ export const productsApi = createApi({
         return { data: toDeleteProductResponse(result.data as RawDeletedProduct, id) };
       },
     }),
+    createProduct: builder.mutation<CreateProductResponse, CreateProductArgs>({
+      queryFn: async ({ request }, _api, _extra, baseQuery) => {
+        if (drawMutationFailure()) {
+          return { error: { kind: "simulated" } satisfies ApiError };
+        }
+
+        const result = await baseQuery({
+          url: "/products/add",
+          method: "POST",
+          body: request,
+          responseHandler: (response) => response.text(),
+        });
+
+        if (result.error) return { error: result.error };
+
+        return { data: { ok: true } };
+      },
+    }),
   }),
 });
 
 export const {
   useGetProductsQuery,
+  useLazyGetProductsQuery,
   useSearchProductsQuery,
   useGetProductsByCategoryQuery,
   useGetCategoriesQuery,
   useUpdateProductMutation,
   useDeleteProductMutation,
+  useCreateProductMutation,
 } = productsApi;
 
 export const productsApiReducer = productsApi.reducer;
