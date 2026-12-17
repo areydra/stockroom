@@ -1,9 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
+import { usePathname } from "next/navigation";
+
+import { patchProductCreate } from "@/store/api/cache-patch";
 import { selectFilters } from "@/store/filters-slice";
-import { useAppSelector } from "@/store/typed-hooks";
+import { clearPendingCreate, selectPendingCreate } from "@/store/product-draft-slice";
+import { useAppDispatch, useAppSelector, useAppStore } from "@/store/typed-hooks";
 import { selectViewMode } from "@/store/ui-slice";
 import type { Product, UpdateProductRequest } from "@/types/product.types";
 
@@ -19,16 +23,26 @@ import { ProductsResults } from "./ProductsResults";
 import { ProductsToastViewport } from "./ProductsToastViewport";
 import { ProductsToolbar } from "./ProductsToolbar";
 
+import type { CreateProductAttempt } from "../_hooks/use-product-mutations";
 import type { DirectoryMeta } from "../_lib/results-state";
 
 const INITIAL_META: DirectoryMeta = { planKey: null, total: null, categorySlugs: null };
+const PENDING_CREATE_MAX_AGE_MS = 5000;
 
 export function ProductsDirectory() {
   const [meta, setMeta] = useState<DirectoryMeta>(INITIAL_META);
   const [editTarget, setEditTarget] = useState<Product | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
+  const [createAttempts, setCreateAttempts] = useState<CreateProductAttempt[]>([]);
   const restoreFocusRef = useRef<HTMLButtonElement | null>(null);
-  const { pendingProductIds, toast, updateProduct, deleteProduct } = useProductMutations();
+  const consumedCreateIdsRef = useRef<Set<number>>(new Set());
+  const startedCreateIdsRef = useRef<Set<number>>(new Set());
+  const pathname = usePathname();
+  const dispatch = useAppDispatch();
+  const store = useAppStore();
+  const pendingCreate = useAppSelector(selectPendingCreate);
+  const { pendingProductIds, toast, updateProduct, deleteProduct, createProduct } =
+    useProductMutations();
   const filters = useAppSelector(selectFilters);
   const viewMode = useAppSelector(selectViewMode);
   const plan = buildQueryPlan(filters);
@@ -37,6 +51,41 @@ export function ProductsDirectory() {
     total: meta.planKey === planKey ? meta.total : null,
     categorySlugs: meta.categorySlugs,
   });
+
+  useLayoutEffect(
+    function applyPendingCreateOptimistically() {
+      if (pendingCreate === null) return;
+
+      const isExpired = Date.now() - pendingCreate.queuedAt > PENDING_CREATE_MAX_AGE_MS;
+      if (pathname !== "/products" || isExpired) {
+        dispatch(clearPendingCreate());
+        return;
+      }
+
+      const { product, request } = pendingCreate;
+      if (consumedCreateIdsRef.current.has(product.id)) {
+        dispatch(clearPendingCreate());
+        return;
+      }
+
+      consumedCreateIdsRef.current.add(product.id);
+      const patch = patchProductCreate(store, product);
+      setCreateAttempts((previous) => [...previous, { product, request, patch }]);
+      dispatch(clearPendingCreate());
+    },
+    [pendingCreate, pathname, dispatch, store],
+  );
+
+  useEffect(
+    function startPendingCreateAttempts() {
+      for (const attempt of createAttempts) {
+        if (startedCreateIdsRef.current.has(attempt.product.id)) continue;
+        startedCreateIdsRef.current.add(attempt.product.id);
+        createProduct(attempt);
+      }
+    },
+    [createAttempts, createProduct],
+  );
 
   useEffect(
     function restoreActionFocus() {

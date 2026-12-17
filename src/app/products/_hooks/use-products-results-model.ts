@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 
+import { PAGE_SIZE } from "@/constants/inventory";
 import { useProductCategories } from "@/hooks/use-product-categories";
 import type { Category, FiltersState, Product } from "@/types/product.types";
 
@@ -49,7 +50,13 @@ export function useProductsResultsModel({
       ? applyClientStage(pageData.products, filters)
       : null;
   const visibleProducts: readonly Product[] =
-    pageData === undefined ? [] : clientStage !== null ? clientStage.products : pageData.products;
+    pageData === undefined
+      ? []
+      : clientStage !== null
+        ? clientStage.products
+        : pageData.products.length > PAGE_SIZE
+          ? pageData.products.slice(0, PAGE_SIZE)
+          : pageData.products;
   const derivedTotal =
     pageData === undefined ? null : clientStage !== null ? clientStage.total : pageData.total;
 

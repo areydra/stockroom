@@ -4,16 +4,35 @@ import { useRef, useState } from "react";
 
 import { formatPrice } from "@/lib/format-price";
 import { buildOptimisticProduct } from "@/lib/optimistic-product";
+import { clearProductDraft } from "@/lib/product-draft-storage";
 import type { AppStore } from "@/store";
-import { patchProductDelete, patchProductUpdate } from "@/store/api/cache-patch";
-import { useDeleteProductMutation, useUpdateProductMutation } from "@/store/api/products-api";
+import {
+  patchProductCreate,
+  patchProductDelete,
+  patchProductUpdate,
+} from "@/store/api/cache-patch";
+import type { CachePatch } from "@/store/api/cache-patch";
+import {
+  useCreateProductMutation,
+  useDeleteProductMutation,
+  useUpdateProductMutation,
+} from "@/store/api/products-api";
 import type {
+  CreateProductArgs,
   DeleteProductArgs,
   UpdateProductArgs,
   UpdateProductResponse,
 } from "@/store/api/products-api";
+import { simulateSessionMutation } from "@/store/api/simulated-failure";
+import { completeCreate } from "@/store/product-draft-slice";
 import { useAppStore } from "@/store/typed-hooks";
-import type { DeleteProductResponse, Product, UpdateProductRequest } from "@/types/product.types";
+import type {
+  CreateProductRequest,
+  CreateProductResponse,
+  DeleteProductResponse,
+  Product,
+  UpdateProductRequest,
+} from "@/types/product.types";
 
 import { useToastQueue } from "./use-toast-queue";
 
@@ -24,8 +43,15 @@ type MutationRuntime = {
   toast: ToastQueue;
   updateProductRequest: (args: UpdateProductArgs) => Promise<UpdateProductResponse>;
   deleteProductRequest: (args: DeleteProductArgs) => Promise<DeleteProductResponse>;
+  createProductRequest: (args: CreateProductArgs) => Promise<CreateProductResponse>;
   markPending: (productId: number) => boolean;
   clearPending: (productId: number) => void;
+};
+
+export type CreateProductAttempt = {
+  product: Product;
+  request: CreateProductRequest;
+  patch: CachePatch;
 };
 
 async function runUpdateAttempt(
@@ -40,7 +66,13 @@ async function runUpdateAttempt(
   const patch = patchProductUpdate(runtime.store, optimistic);
 
   try {
-    await runtime.updateProductRequest({ id: product.id, changes: request });
+    await (product.isSessionLocal
+      ? simulateSessionMutation<UpdateProductResponse>({
+          id: product.id,
+          title: request.title,
+          price: request.price,
+        })
+      : runtime.updateProductRequest({ id: product.id, changes: request }));
     runtime.clearPending(product.id);
     if (fromRetry) runtime.toast.dismiss();
     runtime.toast.enqueue({
@@ -75,7 +107,12 @@ async function runDeleteAttempt(
   const patch = patchProductDelete(runtime.store, product.id);
 
   try {
-    await runtime.deleteProductRequest({ id: product.id });
+    await (product.isSessionLocal
+      ? simulateSessionMutation<DeleteProductResponse>({
+          id: product.id,
+          title: product.title,
+        })
+      : runtime.deleteProductRequest({ id: product.id }));
     runtime.clearPending(product.id);
     if (fromRetry) runtime.toast.dismiss();
     runtime.toast.enqueue({
@@ -100,11 +137,49 @@ async function runDeleteAttempt(
   }
 }
 
+async function runCreateAttempt(
+  runtime: MutationRuntime,
+  attempt: CreateProductAttempt,
+  fromRetry: boolean,
+): Promise<void> {
+  if (!runtime.markPending(attempt.product.id)) return;
+
+  const patch = fromRetry ? patchProductCreate(runtime.store, attempt.product) : attempt.patch;
+
+  try {
+    await runtime.createProductRequest({ request: attempt.request });
+    runtime.clearPending(attempt.product.id);
+    runtime.store.dispatch(completeCreate());
+    clearProductDraft();
+    if (fromRetry) runtime.toast.dismiss();
+    runtime.toast.enqueue({
+      tone: "success",
+      title: "Product created",
+      body: `${attempt.product.title} added to the directory.`,
+    });
+  } catch {
+    patch.undo();
+    runtime.clearPending(attempt.product.id);
+    if (fromRetry) runtime.toast.dismiss();
+    runtime.toast.enqueue({
+      tone: "error",
+      title: "Couldn't create product",
+      body: "Your draft is still saved in this tab. Try again.",
+      actionLabel: "Retry",
+      onAction: function retryCreate() {
+        runtime.toast.setActionDisabled(true);
+        void runCreateAttempt(runtime, attempt, true);
+      },
+    });
+  }
+}
+
 export type ProductMutations = {
   pendingProductIds: ReadonlySet<number>;
   toast: ToastQueue;
   updateProduct: (product: Product, request: UpdateProductRequest) => void;
   deleteProduct: (product: Product) => void;
+  createProduct: (attempt: CreateProductAttempt) => void;
 };
 
 export function useProductMutations(): ProductMutations {
@@ -112,6 +187,7 @@ export function useProductMutations(): ProductMutations {
   const toast = useToastQueue();
   const [updateProductMutation] = useUpdateProductMutation();
   const [deleteProductMutation] = useDeleteProductMutation();
+  const [createProductMutation] = useCreateProductMutation();
   const [pendingProductIds, setPendingProductIds] = useState<ReadonlySet<number>>(new Set());
   const pendingRef = useRef<Set<number>>(new Set());
 
@@ -120,6 +196,7 @@ export function useProductMutations(): ProductMutations {
     toast,
     updateProductRequest: (args) => updateProductMutation(args).unwrap(),
     deleteProductRequest: (args) => deleteProductMutation(args).unwrap(),
+    createProductRequest: (args) => createProductMutation(args).unwrap(),
     markPending(productId) {
       if (pendingRef.current.has(productId)) return false;
       pendingRef.current.add(productId);
@@ -140,5 +217,9 @@ export function useProductMutations(): ProductMutations {
     void runDeleteAttempt(runtime, product, false);
   }
 
-  return { pendingProductIds, toast, updateProduct, deleteProduct };
+  function createProduct(attempt: CreateProductAttempt) {
+    void runCreateAttempt(runtime, attempt, false);
+  }
+
+  return { pendingProductIds, toast, updateProduct, deleteProduct, createProduct };
 }
