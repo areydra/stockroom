@@ -29,11 +29,6 @@ export type ProductWizardFormValues = {
   specialShippingNotes: string;
 };
 
-function decimalPlaces(value: string): number {
-  const parts = value.split(".");
-  return parts[1]?.length ?? 0;
-}
-
 const titleField = yup
   .string()
   .trim()
@@ -41,11 +36,7 @@ const titleField = yup
   .min(3, "Title must be at least 3 characters")
   .max(100, "Title must be at most 100 characters");
 
-const brandField = yup
-  .string()
-  .trim()
-  .required("Brand is required")
-  .max(60, "Brand must be at most 60 characters");
+const brandField = yup.string().trim().required("Brand is required");
 
 const categoryField = yup.string().trim().required("Select a category");
 
@@ -53,8 +44,7 @@ const descriptionField = yup
   .string()
   .trim()
   .required("Description is required")
-  .min(20, "Description must be at least 20 characters")
-  .max(2000, "Description must be at most 2000 characters");
+  .min(20, "Description must be at least 20 characters");
 
 const priceField = yup
   .string()
@@ -64,10 +54,7 @@ const priceField = yup
     if (!value) return true;
     const numeric = Number(value);
     return Number.isFinite(numeric) && numeric > 0;
-  })
-  .test("price-decimals", "Price can have at most 2 decimal places", (value) =>
-    value ? decimalPlaces(value) <= 2 : true,
-  );
+  });
 
 const stockField = yup
   .string()
@@ -85,29 +72,14 @@ const discountField = yup
   .test("discount-range", "Discount must be between 0 and 99", (value) => {
     if (!value) return true;
     const numeric = Number(value);
-    return Number.isFinite(numeric) && numeric >= 0 && numeric <= 99 && decimalPlaces(value) <= 2;
+    return Number.isFinite(numeric) && numeric >= 0 && numeric <= 99;
   });
 
 const variationSchema = yup.object({
-  color: yup
-    .string()
-    .trim()
-    .required("Color is required")
-    .max(30, "Color must be at most 30 characters"),
-  size: yup
-    .string()
-    .trim()
-    .required("Size is required")
-    .max(20, "Size must be at most 20 characters"),
+  color: yup.string().trim(),
+  size: yup.string().trim(),
   sku: yup.string().trim().required("Use SKU-XXX-0000").matches(SKU_PATTERN, "Use SKU-XXX-0000"),
-  extraPrice: yup
-    .string()
-    .trim()
-    .test("extra-price", "Extra price must be 0 or more", (value) => {
-      if (!value) return true;
-      const numeric = Number(value);
-      return Number.isFinite(numeric) && numeric >= 0 && decimalPlaces(value) <= 2;
-    }),
+  extraPrice: yup.string().trim(),
 });
 
 const variationsField = yup
@@ -172,8 +144,7 @@ export const shippingSchema = yup.object({
       schema
         .trim()
         .required("Shipping notes are required")
-        .min(10, "Shipping notes must be at least 10 characters")
-        .max(1000, "Shipping notes must be at most 1000 characters"),
+        .min(10, "Shipping notes must be at least 10 characters"),
     otherwise: (schema) => schema.notRequired(),
   }),
 });

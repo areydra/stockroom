@@ -86,7 +86,7 @@ describe("product-wizard-schema", () => {
     ).toMatchObject({ title: "Title is required" });
   });
 
-  it("validates step 2 price, stock, discount, variation and SKU rules", async () => {
+  it("validates step 2 price, stock, discount and SKU rules", async () => {
     const products = await errorMessages(pricingStockSchema as typeof productWizardSchema, {
       ...VALID,
       price: "0",
@@ -101,14 +101,41 @@ describe("product-wizard-schema", () => {
     expect(products.price).toBe("Price must be greater than 0");
     expect(products.stock).toBe("Stock quantity must be a whole number, 0 or more");
     expect(products.discount).toBe("Discount must be between 0 and 99");
-    expect(products["variations[0].color"]).toBe("Color is required");
-    expect(products["variations[0].size"]).toBe("Size is required");
     expect(products["variations[0].sku"]).toBe("Use SKU-XXX-0000");
-    expect(products["variations[0].extraPrice"]).toBe("Extra price must be 0 or more");
     expect(products["variations[1].sku"]).toBe("Use SKU-XXX-0000");
+    expect(products["variations[0].color"]).toBeUndefined();
+    expect(products["variations[0].size"]).toBeUndefined();
+    expect(products["variations[0].extraPrice"]).toBeUndefined();
+  });
 
-    const decimals = await errorMessages(productWizardSchema, { ...VALID, price: "12.345" });
-    expect(decimals.price).toBe("Price can have at most 2 decimal places");
+  it("accepts values outside the removed extra constraints per Feature 2", async () => {
+    const values: ProductWizardFormValues = {
+      ...VALID,
+      brand: "B".repeat(61),
+      description: "D".repeat(2001),
+      price: "12.345",
+      discount: "12.345",
+      variations: [
+        {
+          color: "C".repeat(31),
+          size: "S".repeat(21),
+          sku: "SKU-RED-1001",
+          extraPrice: "-1",
+        },
+      ],
+      requiresSpecialHandling: true,
+      hazardousMaterialDisclaimer: true,
+      specialShippingNotes: "N".repeat(1001),
+    };
+
+    const valid = await productWizardSchema.validate(values);
+    expect(valid).toBeTruthy();
+
+    const minimal = await productWizardSchema.validate({
+      ...VALID,
+      variations: [{ color: "", size: "", sku: "SKU-RED-1002", extraPrice: "" }],
+    });
+    expect(minimal.variations?.[0]?.sku).toBe("SKU-RED-1002");
   });
 
   it("accepts three-letter SKU codes and rejects two-letter, malformed and lowercase codes", async () => {
