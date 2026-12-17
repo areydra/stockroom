@@ -1,5 +1,5 @@
-import { ProductsDirectory } from "../_components/ProductsDirectory";
-import { ProductsTopbar } from "../_components/ProductsTopbar";
+import { ProductsDirectory } from "./_components/ProductsDirectory";
+import { ProductsTopbar } from "./_components/ProductsTopbar";
 
 import type { Metadata } from "next";
 

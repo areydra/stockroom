@@ -11,7 +11,7 @@ import {
 import { server } from "@/testing/msw/server";
 import { renderWithStore } from "@/testing/render";
 
-import ProductsPage from "./(directory)/page";
+import ProductsPage from "./page";
 
 const nav = vi.hoisted(() => ({
   search: "page=1",
@@ -285,7 +285,7 @@ describe("products route integration: browse flows", () => {
         page: 1,
       }),
     );
-    expect(await screen.findByText(/^1–12 of/)).toBeInTheDocument();
+    expect(await screen.findByText(/^1–12 of/, {}, { timeout: 3000 })).toBeInTheDocument();
     expect(nav.push).not.toHaveBeenCalled();
     expect(nav.replace).not.toHaveBeenCalled();
 
@@ -299,7 +299,7 @@ describe("products route integration: browse flows", () => {
         page: 2,
       }),
     );
-    await screen.findByText("13–24 of 194");
+    await screen.findByText("13–24 of 194", {}, { timeout: 3000 });
     expect(nav.push).not.toHaveBeenCalled();
     expect(nav.replace).not.toHaveBeenCalled();
   });

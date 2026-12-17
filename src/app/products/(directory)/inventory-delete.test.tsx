@@ -12,7 +12,7 @@ import {
 import { server } from "@/testing/msw/server";
 import { renderWithStore } from "@/testing/render";
 
-import ProductsPage from "./(directory)/page";
+import ProductsPage from "./page";
 
 const nav = vi.hoisted(() => ({
   search: "page=1",
