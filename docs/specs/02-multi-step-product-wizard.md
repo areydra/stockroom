@@ -68,9 +68,10 @@ D-9, D-12, D-14 and D-16) requires.
     navigates to `/products?page=1`; the new row shows `Saving…` and its Edit/Delete controls are
     disabled while the POST runs. Direct opens of `/products/new` work the same way.
   - Synthesized `Product` carries every entered form property, a unique negative session id,
-    product-level SKU `SKU-NEW-0001` upwards, rating `0`, empty thumbnail, availability mapped from
-    stock, `isSessionLocal: true`, variations, and conditional handling fields. `POST /products/add`
-    returns 201; its fixed id `195` and partial body are ignored for identity.
+    DummyJSON-style product-level SKU `CAT-BRD-TITLE-NNN` (category, brand and title 3-letter codes
+    plus 3-digit session sequence; e.g. `LAP-SMO-BRO-001`), rating `0`, empty thumbnail, availability
+    mapped from stock, `isSessionLocal: true`, variations, and conditional handling fields.
+    `POST /products/add` returns 201; its fixed id `195` and partial body are ignored for identity.
   - Create has the Phase 1 20% simulated failure draw before the network call, plus real HTTP/network
     failures. On failure the optimistic row is removed from the cache and the range/total reverts;
     the error Toast is `Couldn't create product` / `Your draft is still saved in this tab. Try again.` with
@@ -81,6 +82,12 @@ D-9, D-12, D-14 and D-16) requires.
     pre-fills every value entered at create. For `isSessionLocal: true` products, Edit and Delete
     are handled in the Redux cache without PATCH/DELETE requests, with the Phase 1 optimistic patch,
     20% simulated failure, rollback, Retry and toast copy. API products keep the Phase 1 network path.
+  - Search, category and sort views overlay matching session-created products while the memory-only
+    `sessionLocalCreated` flag is true: filtered/sorted plans request the full server result
+    (`limit: 0`, client slicing) and merge session rows from the cached default page; title-substring
+    search, category membership, shared sort comparator, combined totals/range/pagination. The default
+    unfiltered first page keeps its cached paged path; default page 2+ keeps the retained-row
+    limitation. Reload clears session state; §4.6 has the flow.
 - Existing Phase 1 behavior remains intact except the documented amendments below: shared wizard
   extraction, 3-letter SKU rule, Topbar action, new `draft` store slice, new `Product.isSessionLocal`
   field, and the draft localStorage exception. `/products` filtering, three-way sync (C3C), Edit and
@@ -129,7 +136,7 @@ canonical:
 | §6 / §9: nothing is written to `localStorage`; no persistence | One exception: `stockroom.product-draft.v1` only for the `/products/new` draft (owner 4A); no cookies/sessionStorage/IndexedDB |
 | §8.2: no endpoint or hook for `/products/add` or any create flow | `createProduct` mutation calls `POST /products/add` for create only (owner 9C) |
 | §8.2 / §8.6 / §10 AC18: SKU pattern `^SKU-[A-Z]{2,4}-[0-9]{4}$` | `^SKU-[A-Z]{3}-[0-9]{4}$` for Create and Edit (owner 3A) |
-| §8.1: Edit wizard files live only under `src/app/products/_components` | Promoted shared wizard and primitives per owner 2A; behavior/copy for Edit preserved |
+| §8.1: Edit wizard files live only under `src/app/products/(directory)/_components` | Promoted shared wizard and primitives per owner 2A; behavior/copy for Edit preserved |
 | §8.2 `Product` model and optimistic update helper have no session marker | Optional `isSessionLocal?: boolean`; preserved across edits; true only for session-created products |
 | §3 denied/absent list: “No user can create products, create variants on a create route, access `/products/new`” | Phase 2 operator may open `/products/new`, create session products and their variants, and edit/delete session-created products (owner 1A–13A); no auth still exists |
 | §10 AC14/AC29/AC30: “Nothing is written to storage”, store shape excludes `draft`, Topbar has no New product button | Phase 2 adds the draft slice/localStorage key, new Topbar action, and allows storage writes for the draft only; AC14 gains the draft exception, AC29 store now includes `draft`, AC30 Topbar now includes the action (owner 4A, 10A) |
@@ -218,39 +225,38 @@ amended in §2 and §4.5.
 sequenceDiagram
   autonumber
   actor Ops as Operator
-  participant UI as New product page
-  participant Draft as Redux draft slice
-  participant LS as localStorage
-  participant URL as Next router
-  participant RTK as RTK Query cache
-  participant API as DummyJSON API
+  participant Page as New product page · Next.js client component
+  participant Draft as Draft store · Redux Toolkit slice
+  participant Browser as Saved draft · localStorage v1
+  participant Cache as Product cache · RTK Query
+  participant API as DummyJSON REST API
 
-  Ops->>UI: Open /products/new (Topbar link or direct URL)
-  UI-->>Ops: Header New product and skeleton while storage is read
-  UI->>LS: getItem stockroom.product-draft.v1
-  UI->>UI: parse and validate productDraftStorageSchema
-  UI->>RTK: subscribe getProducts limit 12 skip 0
+  Ops->>Page: Open /products/new from Topbar link or direct URL
+  Page-->>Ops: Show New product header and NewProductPageSkeleton while draft is read
+  Page->>Browser: Read localStorage key stockroom.product-draft.v1
+  Page->>Page: Validate draft with productDraftStorageSchema (Yup)
+  Page->>Cache: Subscribe getProducts limit=12 skip=0
   alt Cache empty or stale
-    RTK->>API: GET /products?limit=12&skip=0
-    API-->>RTK: 12 products total 194
+    Cache->>API: GET /products?limit=12&skip=0
+    API-->>Cache: 12 products and total 194
   else Cache fresh
-    RTK-->>UI: cached default page
+    Cache-->>Page: Return cached default page
   end
-  alt No draft, invalid JSON, wrong version or schema failure
-    UI->>LS: removeItem key if present
-    UI->>Draft: hydrateDraft(null)
-    UI-->>Ops: Blank wizard Step 1 with empty variations
-  else Valid saved draft exists
-    UI->>Draft: hydrateDraft(storedDraft)
-    UI-->>Ops: Form prefilled behind scrim with Dialog/Resume open
+  alt No draft, invalid JSON, wrong schemaVersion or schema failure
+    Page->>Browser: Remove draft key if present
+    Page->>Draft: hydrateDraft(null) on draft slice
+    Page-->>Ops: Show blank Step 1 with empty variations
+  else Valid saved draft found
+    Page->>Draft: hydrateDraft(storedDraft) on draft slice
+    Page-->>Ops: Prefill form behind scrim and open ResumeDraftDialog
     alt Operator clicks Resume
-      UI-->>Ops: Dialog closes focus first field of restored step
+      Page-->>Ops: Close dialog and focus first field on restored step
     else Operator clicks Discard
-      UI->>Draft: discardDraft()
-      UI->>LS: removeItem key
-      UI-->>Ops: Dialog closes focus Product title blank Step 1
-    else Escape or backdrop or X
-      UI-->>Ops: Dialog stays open (no close control exists)
+      Page->>Draft: discardDraft() on draft slice
+      Page->>Browser: Remove saved draft key
+      Page-->>Ops: Close dialog and focus Product title on blank Step 1
+    else Operator presses Escape or clicks backdrop
+      Page-->>Ops: Keep dialog open because no close control exists
     end
   end
 ```
@@ -325,53 +331,53 @@ sequenceDiagram
 sequenceDiagram
   autonumber
   actor Ops as Operator
-  participant UI as Shared wizard form
-  participant Draft as Redux draft slice
-  participant LS as localStorage
-  participant RTK as RTK Query cache
+  participant Form as Shared ProductWizardForm · React Hook Form + Yup
+  participant Draft as Draft store · Redux Toolkit slice
+  participant Browser as Saved draft · localStorage v1
+  participant Submit as Save product flow · section 4.4
 
-  Ops->>UI: Fill Step 1 and click Continue
-  UI->>UI: trigger Step 1 title brand category description
-  alt Invalid Step 1
-    UI-->>Ops: Inline Yup errors focus first invalid field stay Step 1
-  else Valid Step 1
-    UI->>Draft: saveDraft(values currentStep 2)
-    Draft->>LS: setItem product-draft.v1
-    UI-->>Ops: Render Step 2 Pricing and stock
+  Ops->>Form: Fill Step 1 and click Continue
+  Form->>Form: Validate title, brand, category and description with Yup step schema
+  alt Step 1 is invalid
+    Form-->>Ops: Show inline Yup errors, focus first invalid field and stay on Step 1
+  else Step 1 is valid
+    Form->>Draft: Save draft via saveDraft(values, currentStep 2)
+    Draft->>Browser: Write key stockroom.product-draft.v1
+    Form-->>Ops: Show Step 2 Pricing and stock
   end
-  Ops->>UI: Add or remove variation rows and fill price stock discount
-  Ops->>UI: Click Continue
-  UI->>UI: validate Step 2 including SKU regex and duplicate custom test
-  alt Invalid Step 2
-    UI-->>Ops: Inline messages e.g. Use SKU-XXX-0000 or Duplicate SKU code focus first invalid
-  else Valid Step 2
-    UI->>Draft: saveDraft(values currentStep 3)
-    Draft->>LS: setItem product-draft.v1
-    UI-->>Ops: Render Step 3 Shipping
+  Ops->>Form: Add or remove variations with useFieldArray and fill price, stock, discount
+  Ops->>Form: Click Continue
+  Form->>Form: Validate Step 2 with Yup including SKU_PATTERN and duplicate SKU custom test
+  alt Step 2 is invalid
+    Form-->>Ops: Show messages such as Use SKU-XXX-0000 or Duplicate SKU code, focus first invalid field
+  else Step 2 is valid
+    Form->>Draft: Save draft via saveDraft(values, currentStep 3)
+    Draft->>Browser: Write key stockroom.product-draft.v1
+    Form-->>Ops: Show Step 3 Shipping
   end
-  Ops->>UI: Check Requires special fragile handling
-  UI-->>Ops: Reveal Hazardous material disclaimer and Special shipping notes
-  Ops->>UI: Fill Step 3 and click Review
-  UI->>UI: validate weight width height depth and conditional yup.when fields
-  alt Invalid Step 3
-    UI-->>Ops: Inline errors focus first invalid stay Step 3
-  else Valid Step 3
-    UI->>Draft: saveDraft(values currentStep 4)
-    Draft->>LS: setItem product-draft.v1
-    UI-->>Ops: Render Step 4 Review three cards with Edit buttons and Save product
+  Ops->>Form: Turn on Requires special fragile handling
+  Form-->>Ops: Show Hazardous material disclaimer and Special shipping notes with yup.when rules
+  Ops->>Form: Fill Step 3 and click Review
+  Form->>Form: Validate weight, width, height, depth and conditional fragile fields with Yup
+  alt Step 3 is invalid
+    Form-->>Ops: Show inline Yup errors, focus first invalid field and stay on Step 3
+  else Step 3 is valid
+    Form->>Draft: Save draft via saveDraft(values, currentStep 4)
+    Draft->>Browser: Write key stockroom.product-draft.v1
+    Form-->>Ops: Show Step 4 Review with three cards, Edit buttons and Save product
   end
-  Ops->>UI: Click an Edit button on a Review card
-  UI->>Draft: saveDraft(values targetStep)
-  UI-->>Ops: Jump to target step keeping all values
-  Ops->>UI: Click Back on Review
-  UI->>Draft: saveDraft(values currentStep 3)
-  UI-->>Ops: Render Step 3 keeping all values
-  Ops->>UI: Click Save product
-  UI->>UI: validate whole productWizardSchema
-  alt Any step invalid
-    UI-->>Ops: Jump to first invalid step focus first invalid field no POST
-  else All valid
-    UI->>RTK: Continue to submit flow section 4.4
+  Ops->>Form: Click an Edit button on a Review card
+  Form->>Draft: Save draft via saveDraft(values, targetStep)
+  Form-->>Ops: Jump to that step and keep every value
+  Ops->>Form: Click Back on Review
+  Form->>Draft: Save draft via saveDraft(values, currentStep 3)
+  Form-->>Ops: Show Step 3 and keep every value
+  Ops->>Form: Click Save product
+  Form->>Form: Validate whole form with productWizardSchema (Yup)
+  alt Any step is invalid
+    Form-->>Ops: Jump to first invalid step, focus first invalid field and send no request
+  else Every step is valid
+    Form->>Submit: Continue to Save product flow in section 4.4
   end
 ```
 
@@ -401,28 +407,29 @@ sequenceDiagram
 sequenceDiagram
   autonumber
   actor Ops as Operator
-  participant Form as RHF form
-  participant Draft as Redux draft slice
-  participant LS as localStorage
-  participant UI as New product page
+  participant Form as Shared ProductWizardForm · React Hook Form watch
+  participant Draft as Draft store · Redux Toolkit draft slice
+  participant Browser as Saved draft · localStorage v1
+  participant Page as New product page · Next.js client component
 
   Ops->>Form: Edit any field or change step
-  Form->>Form: watch subscription fires
-  alt Values equal blank defaults at Step 1
-    Form->>Draft: discardDraft()
-    Draft->>LS: removeItem stockroom.product-draft.v1
-  else Any non-default value or step 2 to 4
-    Form->>Draft: saveDraft schemaVersion 1 values currentStep savedAt
-    Draft->>LS: setItem stockroom.product-draft.v1 JSON
-    opt Storage throws
-      LS-->>Form: Catch and continue without blocking the form
+  Form->>Form: RHF watch subscription reports the change
+  alt Values match blank defaults on Step 1
+    Form->>Draft: Clear draft via discardDraft()
+    Draft->>Browser: Remove localStorage key stockroom.product-draft.v1
+  else Any value differs or step is 2 to 4
+    Form->>Draft: Save draft via saveDraft({ schemaVersion: 1, values, currentStep, savedAt })
+    Draft->>Browser: Write localStorage key stockroom.product-draft.v1
+    opt Browser storage throws quota or private mode error
+      Browser-->>Form: Catch error and keep form usable with in-memory draft
     end
   end
-  Ops->>UI: Refresh or close tab mid-wizard
-  Note over Form,LS: Draft remains in localStorage. Redux memory is lost on reload
-  Ops->>UI: Return to /products/new
-  UI->>LS: read and validate draft
-  LS-->>UI: Draft found opens Dialog/Resume which restores values and step
+  Ops->>Page: Refresh or close tab mid-wizard
+  Note over Form,Browser: Draft stays in localStorage v1 and Redux memory is lost on reload
+  Ops->>Page: Return to /products/new
+  Page->>Browser: Read draft via readProductDraft()
+  Page->>Page: Validate with productDraftStorageSchema (Yup)
+  Browser-->>Page: Valid draft found, ResumeDraftDialog restores values and step via methods.reset
 ```
 
 ### 4.4 Save product: optimistic session create, success, failure and Retry
@@ -432,10 +439,12 @@ sequenceDiagram
      conversions, variations, dimensions, conditional fields only when fragile is on; optional
      `discount` blank becomes 0; optional `extraPrice` blank becomes 0).
    - Allocate the next session identity in `src/lib/session-product.ts`: local id `-1`, `-2`, ...;
-     product-level sku `SKU-NEW-0001`, `SKU-NEW-0002`, ...; build the synthesized `Product` from the
-     request plus `rating: 0`, empty `thumbnail`, `availabilityStatus` mapped from stock using the
-     Phase 1 rule (0 → Out of Stock, 1–12 → Low Stock, ≥13 → In Stock), copied variations and
-     conditional fields, and `isSessionLocal: true`.
+     product-level sku from `buildProductSku` per §6.1 (`CAT-BRD-TITLE-NNN`, e.g. category
+     `groceries`, blank brand, title `Water`, sequence 1 → `GRO-BRD-WAT-001`; DummyJSON example
+     `GRO-BRD-WAT-042`); build the synthesized `Product` from the request plus `rating: 0`, empty
+     `thumbnail`, `availabilityStatus` mapped from stock using the Phase 1 rule (0 → Out of Stock,
+     1–12 → Low Stock, ≥13 → In Stock), copied variations and conditional fields, and
+     `isSessionLocal: true`.
    - Ensure the draft is saved with `currentStep: 4` (`saveDraft` + localStorage write).
    - Save is available only after the priming query succeeded (§4.1 step 6). If priming is still
      fetching or failed this handler is not invoked: Save is disabled, and a priming failure shows
@@ -464,10 +473,11 @@ sequenceDiagram
    or `network` failure. No automatic retry exists.
 4. **Positive branch.** On HTTP 201 (or any 2xx) the optimistic row stays in the session cache;
    `Saving…` resolves to the availability badge derived from stock; pending clears; Edit/Delete
-   become enabled; the draft clears in Redux and localStorage (`completeCreate` + remove key); the
-   success Toast (4 s, no action) shows `Product created` and `<title> added to the directory.` The
-   directory retains the new product at page 1 for the session; no refetch or invalidation runs.
-   Reload shows DummyJSON's original 194 products and no draft.
+   become enabled; the draft clears in Redux and localStorage (`completeCreate` + `clearProductDraft`);
+   `completeCreate` also sets `sessionLocalCreated: true` so §4.6 overlay is active; the success Toast
+   (4 s, no action) shows `Product created` and `<title> added to the directory.` The directory
+   retains the new product at page 1 for the session; no refetch or invalidation runs. Reload shows
+   DummyJSON's original 194 products and no draft.
 5. **Failure branch (simulated, HTTP or network).** `patch.undo()` removes the optimistic row and
    restores the cached default page's original products and total (range returns to `1–12 of 194`);
    pending clears; the draft slice and localStorage keep the Step 4 draft; the error Toast (8 s,
@@ -476,11 +486,14 @@ sequenceDiagram
    local product, marks pending and repeats `POST /products/add` with a fresh 20% draw; further
    failures repeat rollback and show the same Toast with Retry; success follows the positive branch
    and clears the draft. If the operator instead returns to `/products/new`, the prompt offers the
-   retained draft.
+   retained draft. A failed first create leaves `sessionLocalCreated` false, so search/category/sort
+   remain on the Phase 1 paged plan until a create succeeds.
 6. **Multiple creates, identity and handoff expiry.** Each fresh successful create allocates the
-   next negative local id and next `SKU-NEW-nnnn`; ids/skus never reuse `195`, so two created
-   products do not collide. A failed attempt consumes its sequence number. Retry reuses the queued
-   `PendingCreate` product, request, local id and SKU; it never allocates a new identity. A single
+   next negative local id and next 3-digit session sequence suffix in `CAT-BRD-TITLE-NNN` (e.g.
+   `HOM-LUM-DES-001`, `HOM-LUM-DES-002`); `buildProductSku` derives the three letter codes from the
+   validated category/brand/title. Ids/skus never reuse `195`, so two created products do not
+   collide. A failed attempt consumes its sequence number. Retry reuses the queued `PendingCreate`
+   product, request, local id and SKU; it never allocates a new identity. A single
    pending create handoff is allowed at a time: while `pendingCreate` exists or a create attempt is
    pending, `Save product` is disabled on `/products/new` and `queueCreate` is a no-op for a second
    payload. `PendingCreate` carries `queuedAt` (epoch ms); ProductsDirectory consumes it only when it
@@ -496,45 +509,49 @@ sequenceDiagram
 sequenceDiagram
   autonumber
   actor Ops as Operator
-  participant Wizard as New product page
-  participant Draft as Redux draft slice
-  participant RTK as RTK Query cache
-  participant Dir as ProductsDirectory
-  participant API as DummyJSON API
-  participant Toast as Toast viewport
+  participant Wizard as New product page · Next.js client
+  participant Draft as Draft store · Redux Toolkit draft slice
+  participant Browser as Saved draft · localStorage v1
+  participant Cache as Product cache · RTK Query in Redux
+  participant Dir as ProductsDirectory · React client
+  participant API as DummyJSON REST API
+  participant Toast as Toast · local React queue
 
-  Ops->>Wizard: Save product on Step 4 Review
-  Wizard->>Wizard: validate whole schema and build request and session Product
+  Ops->>Wizard: Click Save product on Step 4 Review
+  Wizard->>Wizard: Validate productWizardSchema (Yup) and build CreateProductRequest plus new Product with CAT-BRD-TITLE-NNN SKU
   alt Validation fails
-    Wizard-->>Ops: Jump to first invalid step focus first invalid no draft clear
+    Wizard-->>Ops: Jump to first invalid step, focus first invalid field and keep the draft
   else Valid
-    alt Priming not successful
-      Wizard-->>Ops: Keep Save disabled and show inline Couldn't load the directory with Retry
-    else Priming success
-      Wizard->>Draft: saveDraft Step 4 and write localStorage
-      Wizard->>Draft: queueCreate product request queuedAt
-      Wizard->>Dir: router.push to products page 1
+    alt Directory load failed
+      Wizard-->>Ops: Keep Save disabled and show Couldn't load the directory with Retry
+    else Directory load succeeded
+      Wizard->>Draft: Save Step 4 draft via saveDraft with currentStep 4
+      Wizard->>Browser: Write localStorage key stockroom.product-draft.v1
+      Wizard->>Draft: Queue create via queueCreate with product, request, queuedAt
+      Wizard->>Dir: Navigate to /products?page=1 with router.push
     end
   end
-  Dir->>RTK: patchProductCreate prepends product total 195
-  Dir->>Draft: clearPendingCreate()
-  Dir-->>Ops: New row with Neutral Saving badge edit and delete disabled
+  Dir->>Cache: patchProductCreate prepends product and raises total to 195
+  Dir->>Draft: Clear handoff via clearPendingCreate()
+  Dir-->>Ops: Show new row with Saving badge and disabled Edit and Delete buttons
   alt Simulated failure draw below 0.2
-    Dir->>RTK: patch.undo removes row total 194
-    Dir-->>Ops: Error Toast Couldn't create product with Retry draft still saved
-    opt Retry clicked
-      Toast->>Dir: disable Retry re-apply optimistic patch and repeat POST fresh draw
+    Dir->>Cache: Roll back insert via patch.undo, remove row and restore total 194
+    Dir-->>Ops: Show Couldn't create product toast with Retry and keep saved draft
+    opt Operator clicks Retry
+      Toast->>Dir: Disable Retry, re-apply patchProductCreate and repeat POST with fresh Math.random draw
     end
   else HTTP or network failure
-    Dir->>API: POST /products/add request
-    API--xDir: non-2xx or network error
-    Dir->>RTK: patch.undo removes row total 194
-    Dir-->>Ops: Error Toast Couldn't create product with Retry draft still saved
+    Dir->>API: POST /products/add with CreateProductRequest
+    API--xDir: Return non-2xx response or network error
+    Dir->>Cache: Roll back insert via patch.undo, remove row and restore total 194
+    Dir-->>Ops: Show Couldn't create product toast with Retry and keep saved draft
   else Success
-    Dir->>API: POST /products/add request
-    API-->>Dir: 201 echoed id 195 and partial fields
-    Dir->>Draft: completeCreate() clears savedDraft and localStorage key
-    Dir-->>Ops: Row keeps values edit and delete enabled and Success Toast Product created
+    Dir->>API: POST /products/add with CreateProductRequest
+    API-->>Dir: Return 201 with echoed id 195 and partial fields
+    Dir->>Draft: completeCreate() clears draft and pending and sets sessionLocalCreated
+    Dir->>Browser: clearProductDraft() removes localStorage key
+    Dir-->>Ops: Keep row, enable Edit and Delete, and show Product created toast
+    Note over Dir,Draft: sessionLocalCreated enables toFullListPlan overlay in search, category and sort section 4.6
   end
 ```
 
@@ -583,60 +600,62 @@ sequenceDiagram
    the first 12 for view), so deleting a session-created row exposes the next retained server row
    again and restores a full 12-row page; total decrements back to 194 and no server fetch repairs
    session-created rows (they remain session-local by design). While a session-created row is
-   visible, the tail server row it displaces is hidden from the visible page only; no server row is
-   deleted from the cache. If a local edit changes the category, the product remains in the
-   default-page cache; it is not a member of any server category page. **Accepted session
-   limitations:** the session row exists only in the default unsorted first-page `getProducts`
-   cache, so search, category and sort views use other query keys and do not contain it; page 2+
-   requests server `skip=(page-1)*12` without offset reindexing, so while the session row is
-   displayed the original server row 12 is hidden from visible pages and `total` reads 195 for
-   server 194 rows; page last-range math follows Phase 1 on that total. These limitations end on
-   reload, which restores 194 rows and no session state. No offset/pagination redirect is attempted.
+   visible on the default page, the tail server row it displaces is hidden from the visible page
+   only; no server row is deleted from the cache. If a local edit changes the category, the product
+   remains in the default-page cache, and search/category/sort views include or exclude it according
+   to §4.6. **Remaining accepted limitation (default unsorted page 2+):** page 2+ requests server
+   `skip=(page-1)*12` without offset reindexing, so while the session row is displayed on page 1 the
+   original server row 12 is hidden from visible pages and page 1 `total` reads 195 for server 194
+   rows; default page 2+ does not contain session rows. Search, category and sort views are no
+   longer limited: §4.6 overlays matching session rows on full server results. These limitations end
+   on reload, which restores 194 rows and no session state. No offset/pagination redirect is
+   attempted for default page 2+.
 
 ```mermaid
 sequenceDiagram
   autonumber
   actor Ops as Operator
-  participant Dir as ProductsDirectory
-  participant Dialog as Edit or Delete dialog
-  participant Store as Redux RTK cache
-  participant Toast as Toast viewport
-  participant API as DummyJSON API
+  participant Dir as ProductsDirectory · React client
+  participant Dialog as EditProductDialog or ConfirmDeleteDialog · React
+  participant Cache as Product cache · RTK Query in Redux
+  participant Toast as Toast · local React queue
 
-  Ops->>Dir: Click pencil or trash on a session-created row
+  Ops->>Dir: Click pencil or trash on a product created in this session (isSessionLocal)
   alt Edit pencil
-    Dir->>Dialog: Open prefilled from synthesized product (all fields)
-    Ops->>Dialog: Save changes
-    Dialog->>Dialog: validate all steps with shared schema SKU 3-letter rule
+    Dir->>Dialog: Open EditProductDialog prefilled via productToFormDefaults
+    Ops->>Dialog: Click Save changes
+    Dialog->>Dialog: Validate all steps with productWizardSchema and SKU_PATTERN
     alt Invalid
-      Dialog-->>Ops: Jump first invalid step focus first invalid no change
+      Dialog-->>Ops: Jump to first invalid step, focus first invalid field and keep values unchanged
     else Valid
-      Dialog->>Store: snapshot and patchProductUpdate optimistic values
-      Dialog-->>Ops: Close dialog row shows Saving and controls disabled
+      Dialog->>Cache: patchProductUpdate applies edited values optimistically with undo snapshot
+      Dialog-->>Ops: Close dialog, show Saving badge on row and disable its controls
       alt Simulated failure draw below 0.2
-        Dialog->>Store: patch.undo restores values
-        Toast-->>Ops: Couldn't update product with Retry
-        opt Retry
-          Toast->>Dialog: repeat local update fresh draw no PATCH
+        Dialog->>Cache: Roll back via patch.undo and restore previous values
+        Toast-->>Ops: Show Couldn't update product toast with Retry
+        opt Operator clicks Retry
+          Toast->>Dialog: Disable Retry and repeat local update via simulateSessionMutation with fresh draw and no PATCH
         end
-      else Success local-only no network
-        Dialog->>Store: keep optimistic values and preserve isSessionLocal
-        Toast-->>Ops: Product updated for 4 seconds
+      else Success with no network call
+        Dialog->>Cache: Keep optimistic values and isSessionLocal true
+        Dialog->>Cache: Refresh filtered overlay from updated cached default page with no GET or PATCH
+        Toast-->>Ops: Show Product updated toast for 4 seconds
       end
     end
   else Delete trash
-    Dir->>Dialog: Open Delete product confirm
-    Ops->>Dialog: Confirm Delete
-    Dialog->>Store: snapshot and patchProductDelete removes cached row
-    Dialog-->>Ops: Row disappears
+    Dir->>Dialog: Open ConfirmDeleteDialog
+    Ops->>Dialog: Click Delete
+    Dialog->>Cache: patchProductDelete removes cached row with undo snapshot
+    Dialog-->>Ops: Remove row from visible list
     alt Simulated failure draw below 0.2
-      Dialog->>Store: patch.undo restores row total range
-      Toast-->>Ops: Couldn't delete product with Retry
-      opt Retry
-        Toast->>Dialog: repeat local delete fresh draw no DELETE
+      Dialog->>Cache: Roll back via patch.undo and restore row and totals
+      Toast-->>Ops: Show Couldn't delete product toast with Retry
+      opt Operator clicks Retry
+        Toast->>Dialog: Disable Retry and repeat local delete via simulateSessionMutation with fresh draw and no DELETE
       end
-    else Success local-only no network
-      Toast-->>Ops: Product deleted for 4 seconds
+    else Success with no network call
+      Dialog->>Cache: Remove row from search, category and sort overlay and keep sessionLocalCreated true
+      Toast-->>Ops: Show Product deleted toast for 4 seconds
     end
   end
 ```
@@ -645,26 +664,90 @@ sequenceDiagram
 sequenceDiagram
   autonumber
   actor Ops as Operator
-  participant Dir as ProductsDirectory
-  participant Dialog as Edit product dialog
-  participant Store as Redux RTK cache
-  participant API as DummyJSON API
-  participant Toast as Toast viewport
+  participant Dir as ProductsDirectory · React client
+  participant Dialog as EditProductDialog · React Hook Form + Yup
+  participant Cache as Product cache · RTK Query in Redux
+  participant API as DummyJSON REST API
+  participant Toast as Toast · local React queue
 
-  Ops->>Dir: Edit a DummyJSON-origin row
-  Dir->>Dialog: Open shared wizard in edit mode (Phase 1 behavior)
-  Ops->>Dialog: Save changes
-  Dialog->>Store: optimistic patchProductUpdate
-  alt Simulated 20 percent or HTTP or network failure
-    API--xDialog: PATCH error if called
-    Dialog->>Store: patch.undo
-    Toast-->>Ops: Couldn't update product with Retry
+  Ops->>Dir: Click Edit on a product from the server
+  Dir->>Dialog: Open shared ProductWizardForm in edit mode with cached values
+  Ops->>Dialog: Click Save changes
+  Dialog->>Dialog: Validate all steps with productWizardSchema
+  Dialog->>Cache: patchProductUpdate applies edited values optimistically with undo snapshot
+  alt Simulated failure draw below 0.2 or HTTP or network error
+    API--xDialog: Return error if PATCH /products/{id} was sent
+    Dialog->>Cache: Roll back via patch.undo and restore previous values
+    Toast-->>Ops: Show Couldn't update product toast with Retry
   else Success
-    Dialog->>API: PATCH /products/id
-    API-->>Dialog: 200 echoed product
-    Toast-->>Ops: Product updated
+    Dialog->>API: PATCH /products/{id} with UpdateProductRequest
+    API-->>Dialog: Return 200 with echoed product
+    Dialog->>Cache: Keep optimistic values and resolve Saving badge
+    Toast-->>Ops: Show Product updated toast for 4 seconds
   end
-  Note over Dir,Store: API-origin path unchanged from Phase 1 except shared SKU rule and shared wizard files
+  Note over Dir,Cache: Existing server products keep the normal edit flow with shared ProductWizardForm and SKU_PATTERN variation rule
+```
+
+### 4.6 Session overlay in search, category and sort views
+
+1. `completeCreate()` sets memory-only `sessionLocalCreated: true` in the draft slice. It stays true
+   through local edits/deletes, discard, and pending handoffs; a reload resets it with the rest of
+   the store. While true and the active filters include search, category or sort:
+   - `useProductsResultsModel` reads session rows from the cached default first page
+     (`productsApi.endpoints.getProducts.select({ limit: 12, skip: 0 })` data filtered by
+     `isSessionLocal: true`).
+   - `toFullListPlan(plan)` expands a Phase 1 server-paged plan to `limit: 0` with `mode: "client"`
+     (dropping `skip`, keeping `sortBy`/`order`); existing client-mode plans are unchanged. The
+     effective query fetches the complete matching server set with no `skip`.
+   - Session rows filter by trimmed case-insensitive `title` substring (mirroring DummyJSON
+     `/products/search`, which matches title only), then merge session-first with dedupe by id over
+     server rows. Existing `applyClientStage` applies the active category filter, the shared sort
+     comparator (price/title, asc/desc, id tiebreak) and the page slice. `derivedTotal`,
+     `visibleProducts`, range labels, pagination and `onMeta` all use the combined result.
+2. Default unfiltered first page (`hasFilterOrSort === false`) keeps the cached paged
+   `patchProductCreate` path untouched: no extra GET after create, no overlay double count, and the
+   visible page remains `slice(0, PAGE_SIZE)`. Default page 2+ keeps the retained-row limitation in
+   §4.5 step 6.
+3. Local edit/delete of a session row while in a filtered/sorted view updates or removes it through
+   the existing default-page `patchProductUpdate`/`patchProductDelete`; the overlay recomputes with
+   zero GET/PATCH/DELETE. Deleting the last session row keeps `sessionLocalCreated` true and the
+   full-list plan active so query keys do not flip back and refetch.
+4. Search is title-only substring after trim and lowercase; category is exact slug membership; sort
+   uses the same comparator as client mode; totals include matching session rows while the query
+   result is combined.
+5. Reload clears memory/cache: `sessionLocalCreated` starts false, Phase 1 paged plans and requests
+   return, and `/products` shows 194 API rows with no session overlay.
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor Ops as Operator
+  participant Dir as ProductsDirectory · React client
+  participant Results as useProductsResultsModel hook
+  participant Cache as Product cache · RTK Query in Redux
+  participant API as DummyJSON REST API
+
+  Ops->>Dir: Change search, category, sort or page
+  Dir->>Results: Build plan with buildQueryPlan(filters)
+  Results->>Cache: Read selectSessionLocalCreated and cached default page getProducts limit=12 skip=0
+  alt sessionLocalCreated false
+    Results->>Cache: Use paged query plan limit 12 skip page-1 times 12
+    Cache->>API: GET list endpoint with limit=12 and skip
+    API-->>Cache: Server page and total
+  else sessionLocalCreated true and search, category or sort active
+    Results->>Results: toFullListPlan(plan) sets limit=0 and mode client
+    Results->>Cache: Query full list from searchProducts or getProductsByCategory or getProducts with sortBy and order
+    Cache->>API: GET matching endpoint with limit=0 and no skip
+    API-->>Cache: All matching server products and total
+    Results->>Results: Filter cached session rows by title substring with matchesSessionSearch then merge session-first dedupe id
+    Results->>Results: applyClientStage filters category, sorts and slices the page
+    Results-->>Dir: Show visibleProducts, total, range and pagination including session rows
+  end
+  opt Local edit or delete on a session row while filtered or sorted
+    Dir->>Cache: patchProductUpdate or patchProductDelete on cached default page
+    Results-->>Dir: Recompute overlay from updated cache with no GET or PATCH or DELETE
+  end
+  Note over Results,Cache: Deleting last session row keeps selectSessionLocalCreated true and avoids refetch
 ```
 
 ## 5. External API and query contract
@@ -756,9 +839,21 @@ share the Phase 1 UI semantics:
 | Edit (`PATCH` bypass) | Optimistic `patchProductUpdate` updates every cached entry containing the negative id; preserve `isSessionLocal: true`; no `PATCH` call; draw the 20% simulated check | On simulated rejection, `patch.undo()`; Toast `Couldn't update product` / `Rolled back to the previous values.` with Retry; Retry repeats local update with fresh draw |
 | Delete (`DELETE` bypass) | Optimistic `patchProductDelete` removes row and decrements total; no `DELETE` call; draw the 20% simulated check | On simulated rejection, `patch.undo()`; Toast `Couldn't delete product` / `Rolled back to the previous list.` with Retry; Retry repeats local removal with fresh draw |
 
-Session-created rows patch only the cached default first page; search/category/sort/page-2+ query keys are not patched and do not contain them, and the original 12th server row is hidden from visible pages while the session row exists (accepted session limitation; `total` 195 over 194 server rows). `isSessionLocal` is absent/false for all API-origin products, which continue to use Phase 1 §5.2/§5.3
-HTTP mutations. `patchProductCreate` only targets the default first-page cache entry; if that entry is
-missing, it returns a no-op undo and the create attempt still submits.
+Session-created rows patch the cached default first page as above. After a create succeeds
+(`completeCreate` sets `sessionLocalCreated: true`), search, category and sort views overlay matching
+session rows from that cached default page on top of full server results (§4.6): the server-paged plan
+is expanded with `toFullListPlan` to `limit: 0` + client slicing, session rows filter by title
+substring, merge session-first (dedupe by id), then `applyClientStage` applies category/sort/page and
+computes combined totals/ranges/pagination. Default unfiltered page 1 stays on the cached paged path;
+default page 2+ still uses server `skip=(page-1)*12` without reindexing, so while a session row is on
+page 1 the original 12th server row is hidden from visible pages and page 1 `total` reads 195 over
+server 194 rows (remaining default-page limitation). Local edit/delete in filtered/sorted views
+updates/removes the overlay immediately via the default-page cache patch with zero GET/PATCH/DELETE;
+deleting the last session row keeps `sessionLocalCreated` true so no refetch happens; reload clears
+the flag/cache and returns 194 API rows. `isSessionLocal` is absent/false for all API-origin products,
+which continue to use Phase 1 §5.2/§5.3 HTTP mutations. `patchProductCreate` only targets the default
+first-page cache entry; if that entry is missing, it returns a no-op undo and the create attempt still
+submits.
 
 ## 6. Data model
 
@@ -780,7 +875,7 @@ fills them as follows:
 | `title`, `brand`, `category`, `description` | Trimmed Step 1 values |
 | `price`, `stock`, `discountPercentage` | Step 2 numeric values; blank discount becomes `0` |
 | `rating` | `0` (not entered by the wizard) |
-| `sku` | Product-level display key `SKU-NEW-0001`, `SKU-NEW-0002`, ... from the same session sequence; matches the 3-letter SKU pattern (`NEW` is three letters, four digits); distinct from variation SKUs |
+| `sku` | Product-level display key built by `buildProductSku({ category, brand, title, sequence })` in `src/lib/product-sku.ts`: `CAT-BRD-TITLE-NNN` where `CAT` = first 3 letters of category slug uppercase (`groceries` → `GRO`, `home-decoration` → `HOM`), `BRD` = first 3 letters of brand (letters only uppercase; `BRD` when blank/short), `TITLE` = first 3 letters of title (letters only uppercase; `PRD` when blank/short), `NNN` = 3-digit session sequence (`001`, `002`, ...). Examples: `GRO-BRD-WAT-042`, `HOM-LUM-DES-001`, `SMA-PRO-SPE-001`; matches `SESSION_PRODUCT_SKU_PATTERN = /^[A-Z]{3}-[A-Z]{3}-[A-Z]{3}-[0-9]{3}$/`; distinct from variation SKUs (`SKU-XXX-0000` rule unchanged) |
 | `weight`, `dimensions` | Step 3 numeric values |
 | `availabilityStatus` | Derived from stock with the Phase 1 rule: `0` → `"Out of Stock"`, `1–12` → `"Low Stock"`, `≥13` → `"In Stock"` |
 | `thumbnail` | `""` (empty; initials tile used per Phase 1) |
@@ -823,25 +918,30 @@ in `src/store/index.ts`.
 
 | Store key / storage | Shape | Owner | Persistence |
 |---|---|---|---|
-| Redux `draft` | `{ savedDraft: ProductDraft \| null; pendingCreate: PendingCreate \| null }`, initial `{ savedDraft: null, pendingCreate: null }` | `src/store/product-draft-slice.ts` via `createSlice` | `savedDraft` is mirrored to localStorage; `pendingCreate` is a one-way handoff to ProductsDirectory and is cleared immediately on consumption |
+| Redux `draft` | `{ savedDraft: ProductDraft \| null; pendingCreate: PendingCreate \| null; sessionLocalCreated: boolean }`, initial `{ savedDraft: null, pendingCreate: null, sessionLocalCreated: false }` | `src/store/product-draft-slice.ts` via `createSlice` | `savedDraft` is mirrored to localStorage; `pendingCreate` is a one-way handoff to ProductsDirectory and is cleared immediately on consumption; `sessionLocalCreated` is memory-only, set true by `completeCreate()`, never cleared by local edit/delete/discard/pending clear, and resets on reload |
 | `localStorage` `stockroom.product-draft.v1` | JSON `ProductDraft` exactly `{ schemaVersion: 1, values, currentStep, savedAt }` | `src/lib/product-draft-storage.ts` (read/write/clear and structural Yup schema) | Same-origin browser storage; no expiry; one draft; overwritten on each autosave; removed on Discard, on exact blank defaults at Step 1, on successful create, and on invalid/old-version read |
 | Redux `filters`, `ui`, `api` | Unchanged Phase 1 shapes | Phase 1 files | Phase 1 (memory; `api` cache `keepUnusedDataFor: 86400`) |
 
 `product-draft-slice.ts` reducers: `hydrateDraft(state, PayloadAction<ProductDraft | null>)` sets
 `savedDraft`; `saveDraft(state, PayloadAction<ProductDraft>)` replaces `savedDraft`; `discardDraft()`
 sets `savedDraft: null`; `queueCreate(state, PayloadAction<PendingCreate>)` sets `pendingCreate` only
-when it is null; `clearPendingCreate()` sets `pendingCreate: null`; `completeCreate()` sets both to
-null. Selectors `selectSavedDraft`, `selectPendingCreate`, `selectDraftTitle` (trimmed title or
+when it is null; `clearPendingCreate()` sets `pendingCreate: null`; `completeCreate()` clears `savedDraft` and
+`pendingCreate` and sets `sessionLocalCreated: true`. Selectors `selectSavedDraft`,
+`selectPendingCreate`, `selectSessionLocalCreated`, `selectDraftTitle` (trimmed title or
 `Untitled product`) are exported. The storage schema validates only JSON structure/types and
 `schemaVersion === 1` (not required-field rules, because intentionally incomplete drafts are valid);
 any structural/version error removes the key and behaves as no draft. No `localStorage` access exists
 inside reducers.
 
 `src/lib/session-product.ts` owns module-level `nextSessionProductSequence` starting at 1 for each
-page load and exports `allocateSessionIdentity()` returning `{ id: -sequence, sku: "SKU-NEW-" +
-String(sequence).padStart(4, "0") }` plus a test reset hook; `buildCreatedProduct(values, identity)`
-returns the full synthesized `Product` in §6.1. No server id or counter is stored; reload resets both
-the sequence and the cache, which is the intended session-local behavior.
+page load and exports `allocateSessionIdentity(values)` returning
+`{ id: -sequence, sku: buildProductSku({ category: values.category, brand: values.brand, title: values.title, sequence }) }`
+from `src/lib/product-sku.ts` plus a test reset hook; `buildCreatedProduct(values, identity)` returns
+the full synthesized `Product` in §6.1. The `product-sku.ts` builder strips non-letters, uppercases
+and takes the first 3 letters for category/brand/title codes (fallbacks `GEN`/`BRD`/`PRD`) and pads
+the session sequence to 3 digits; this reproduces the DummyJSON pattern verified across all 194 API
+products (e.g. `GRO-BRD-WAT-042`). No server id or counter is stored; reload resets both the sequence
+and the cache, which is the intended session-local behavior.
 
 ### 6.4 Migration and destructiveness
 
@@ -883,36 +983,39 @@ route-private originals plus their moved tests so one copy remains.
 | `src/app/products/new/_components/ResumeDraftDialog.tsx` | Client | Native `<dialog>` 342×188; title/body/Quiet Discard/Primary Resume; no X; Escape/backdrop no-op; focus trap and initial focus Resume; receives draft title + `onResume`/`onDiscard` |
 | `src/app/products/new/_hooks/use-product-draft.ts` | Client hook | Receives `methods` and `setCurrentStep`; mount effect reads/validates `localStorage`, dispatches `hydrateDraft`, calls `methods.reset(draft.values)` + `setCurrentStep(draft.currentStep)` when a draft exists, exposes `{ hydrated, isPromptOpen, draftTitle, resolveResume, resolveDiscard, autosave handlers }`; subscribes to RHF values/step and saves; pauses while prompt open |
 | `src/app/products/new/_hooks/use-new-product-submit.ts` | Client hook | Requires priming settled success (reads the lazy-query state supplied by NewProductPage), builds `CreateProductRequest` + synthesized `Product`, ensures Step 4 draft saved, dispatches `queueCreate`, pushes `/products?page=1`; exposes `isReadyToSave`/`isSubmitting`; blocks while primed not ready or a create is pending |
-| `src/components/Icon.tsx` | Shared primitive | Promoted from `src/app/products/_components/ui/Icon.tsx`; same API; imported as `@/components/Icon` |
+| `src/components/Icon.tsx` | Shared primitive | Promoted from `src/app/products/(directory)/_components/ui/Icon.tsx`; same API; imported as `@/components/Icon` |
 | `src/components/ui/Badge.tsx`, `Button.tsx`, `ButtonLink.tsx`, `FieldCheckbox.tsx`, `FieldHint.tsx`, `FieldInput.tsx`, `FieldSelect.tsx`, `FieldTextarea.tsx`, `ModalDialog.tsx`, `SegmentedView.tsx`, `SkeletonAvatar.tsx`, `SkeletonButton.tsx`, `SkeletonImage.tsx`, `SkeletonText.tsx`, `Toast.tsx` | Shared generic primitives | Promoted from the route's `_components/ui`; `ButtonLink.tsx` is new (Next `<Link>` with the Button visual variants/sizes and `aria`/keyboard semantics); no domain imports |
 | `src/components/products/StockroomBrand.tsx` | Shared domain UI | Brand mark 32×32 + wordmark `Stockroom`; used by `ProductsTopbar` and `NewProductHeader` after the second consumer appears |
 | `src/components/products/ProductWizardForm.tsx` | Shared domain UI (client) | Presentational RHF form shell; receives `methods: UseFormReturn<ProductWizardFormValues>` from its parent (never calls `useForm` itself), `mode`, `currentStep`, `categoryLabel`, `onStepChange`, `onCancel?`, `onCategoryChange?`, `onSubmit`; renders FormProvider, current step fields, actions, validation/focus; create hides Cancel on Step 1 and shows Continue; edit keeps Phase 1 Cancel and Save changes |
 | `src/components/products/ProductWizardStepper.tsx` | Shared domain UI (client) | Existing Edit stepper renamed/shared: horizontal 720×28 at ≥768 with labels `Basic info`, `Pricing & stock`, `Shipping`, `Review`; compact 358×30 progress bar at <768; `aria-label="Product steps"` in create and `"Edit steps"` in edit; current step `aria-current="step"` |
 | `src/components/products/ProductWizardReview.tsx` | Shared domain UI (client) | Existing Edit review renamed/shared; headings `1 - Basic information`, `2 - Pricing & variations`, `3 - Shipping & supplier`, Edit ghost buttons, variation list; owner 14 keeps wording aligned between create/edit |
 | `src/components/products/ProductWizard/StepBasicInfo.tsx`, `StepPricingStock.tsx`, `StepShipping.tsx`, `VariationsField.tsx`, `CategoryField.tsx` | Shared domain UI (client) | Existing Edit step components moved/shared; all fields/rules in §8.6; CategoryField uses shared categories hook; IDs are `product-wizard-*` (create and edit both use the shared instance ID pattern) |
-| `src/hooks/use-product-categories.ts` | Shared hook | Promoted from `src/app/products/_hooks`; RTK Query `getCategories` wrapper used by CategoryField and directory |
+| `src/hooks/use-product-categories.ts` | Shared hook | Promoted from `src/app/products/(directory)/_hooks`; RTK Query `getCategories` wrapper used by CategoryField and directory |
 | `src/hooks/use-product-wizard-form.ts` | Shared hook | Owns the single `useForm<ProductWizardFormValues>` call with shared Yup resolver, provided defaults and `mode: "onSubmit"`; returns `UseFormReturn<ProductWizardFormValues>` plus a category watch helper to NewProductPage (create, then passed to ProductWizardForm/use-product-draft) and EditProductDialog (edit); no component calls `useForm` itself |
 | `src/lib/product-wizard-schema.ts` | Shared pure module | `ProductWizardStep`, `VariationFormRow`, `ProductWizardFormValues`, step schemas and combined schema; `SKU_PATTERN` import |
 | `src/lib/product-wizard-defaults.ts` | Shared pure module | `EMPTY_PRODUCT_FORM_VALUES`, `productToFormDefaults`, `toUpdateProductRequest`, `toCreateProductRequest` |
 | `src/lib/product-draft-storage.ts` | Shared pure module | `PRODUCT_DRAFT_STORAGE_KEY` + read/write/clear/validate JSON and the sole `productDraftStorageSchema` (structural types + schemaVersion); catches storage exceptions; SSR returns null; never logs values |
-| `src/lib/session-product.ts` | Shared pure module | Session sequence allocator (`-1,-2...`, `SKU-NEW-0001...`) and `buildCreatedProduct(values, identity)`; reset-on-reload semantics; test-only reset function |
+| `src/lib/product-sku.ts` | Shared pure module | `buildProductSku({ category, brand, title, sequence })` → `CAT-BRD-TITLE-NNN`: category/brand/title first 3 letters uppercase with `GEN`/`BRD`/`PRD` fallbacks and 3-digit session sequence; reproduces the DummyJSON pattern (`GRO-BRD-WAT-042`); unit tests cover all 24 category prefixes, normalization and fallbacks |
+| `src/lib/session-product.ts` | Shared pure module | Session sequence allocator (`-1,-2...`) calling `buildProductSku` for product-level `CAT-BRD-TITLE-NNN` SKUs (`001`, `002`, ...), and `buildCreatedProduct(values, identity)`; reset-on-reload semantics; test-only reset function |
 | `src/lib/product-availability.ts` | Shared pure module | Promoted Phase 1 stock-to-availability mapping used by BadgeStock and session product synthesis |
 | `src/lib/product-category-options.ts`, `product-category-label.ts` | Shared pure modules | Promoted Phase 1 `category-options.ts` and `category-label.ts`; used by shared CategoryField, CategorySelect/FilterDrawer and Edit dialog |
 | `src/components/products/CategoryErrorInline.tsx` | Shared domain UI | Promoted Phase 1 inline category error with Retry; second consumer is shared CategoryField |
 | `src/lib/optimistic-product.ts` | Shared pure module | Promoted Phase 1 `buildOptimisticProduct`, extended to preserve `isSessionLocal` from the previous product |
-| `src/store/product-draft-slice.ts` | Redux slice | Draft state/reducers/selectors in §6.3; no storage side effects |
+| `src/store/product-draft-slice.ts` | Redux slice | Draft state/reducers/selectors in §6.3 including memory-only `sessionLocalCreated` (set by `completeCreate`, exported via `selectSessionLocalCreated`); no storage side effects |
 | `src/store/index.ts` | Redux store | Adds `draft: productDraftReducer` alongside `filters`, `ui`, `api`; existing middleware/typed hooks unchanged |
 | `src/store/api/simulated-failure.ts` | Shared API helper | Existing `drawMutationFailure()` plus new `simulateSessionMutation<T>(value: T): Promise<T>` for local edit/delete (one draw, zero HTTP, reject `{ kind: "simulated" }` or resolve value on a microtask) |
 | `src/store/api/products-api.ts` | RTK Query slice | Adds `createProduct` mutation (`POST /products/add`, 20% draw, text response handler ignoring body, any 2xx → `{ ok: true }`) and `useCreateProductMutation`; all Phase 1 endpoints unchanged |
 | `src/store/api/cache-patch.ts` | RTK cache helpers | Adds `patchProductCreate` (prepend to cached default first page without dropping rows; no-op if id present; undo restores exact snapshot); existing update/delete helpers unchanged/preserve `isSessionLocal` |
-| `src/constants/inventory.ts` | Constants | `SKU_PATTERN = /^SKU-[A-Z]{3}-[0-9]{4}$/`; `PRODUCT_DRAFT_STORAGE_KEY = "stockroom.product-draft.v1"`; `PRODUCT_DRAFT_SCHEMA_VERSION = 1`; `SESSION_SKU_PREFIX = "SKU-NEW-"`; existing constants unchanged |
+| `src/constants/inventory.ts` | Constants | `SKU_PATTERN = /^SKU-[A-Z]{3}-[0-9]{4}$/` (variation SKUs); `SESSION_PRODUCT_SKU_PATTERN = /^[A-Z]{3}-[A-Z]{3}-[A-Z]{3}-[0-9]{3}$/` (synthesized product SKUs); `PRODUCT_DRAFT_STORAGE_KEY = "stockroom.product-draft.v1"`; `PRODUCT_DRAFT_SCHEMA_VERSION = 1`; existing constants unchanged |
 | `src/types/product.types.ts` | Shared types | `Product.isSessionLocal?: boolean`; `CreateProductRequest` (same fields as `UpdateProductRequest`); `CreateProductResponse = { ok: true }` (response body ignored); existing types unchanged |
-| `src/app/products/_components/EditProductDialog.tsx` | Client route component (edit) | Calls `useProductWizardForm({ mode: "edit", defaultValues: productToFormDefaults(product) })`, passes `methods`/`onCategoryChange` into shared `ProductWizardForm mode="edit"`, and watches category to keep the `<sku> - <category> - step N of 4` subtitle current; keeps Phase 1 modal/sheet header, focus/close behavior, measured step-1 height, Cancel/Escape discard without draft; all old imports updated to shared paths; originals deleted |
-| `src/app/products/_components/ProductsTopbar.tsx` | Client-safe route component | Uses shared `StockroomBrand` and `ButtonLink`; adds Primary+Plus compact `New product` link to `/products/new` per D-9; no other page action; header dimensions per §8.4 |
-| `src/app/products/_hooks/use-products-results-model.ts` | Client results derivation | When server-mode `getProducts` results contain retained session rows (`products.length > PAGE_SIZE`), exposes `visibleProducts = products.slice(0, PAGE_SIZE)` for page range/table/card/phone rendering; client-mode unchanged; owns the retention-rendering tests |
-| `src/app/products/_components/ProductsDirectory.tsx` | Client directory | Consumes `pendingCreate` from draft slice with a layout effect (`patchProductCreate`, then `clearPendingCreate`) and triggers the create attempt; keeps Phase 1 directory rendering/dialogs/toasts; no other routing change |
-| `src/app/products/_hooks/use-product-mutations.ts` | Client hook | Adds create attempt (success/failure/Retry/toasts/draft clear) and local branches for `isSessionLocal` edit/delete with 20% simulation; API-product paths unchanged; exposes pending ids |
-| `src/app/products/_hooks/use-product-categories.ts` | Removed | Moved to `src/hooks/use-product-categories.ts`; all imports updated |
+| `src/app/products/(directory)/_components/EditProductDialog.tsx` | Client route component (edit) | Calls `useProductWizardForm({ mode: "edit", defaultValues: productToFormDefaults(product) })`, passes `methods`/`onCategoryChange` into shared `ProductWizardForm mode="edit"`, and watches category to keep the `<sku> - <category> - step N of 4` subtitle current; keeps Phase 1 modal/sheet header, focus/close behavior, measured step-1 height, Cancel/Escape discard without draft; all old imports updated to shared paths; originals deleted |
+| `src/app/products/(directory)/_components/ProductsTopbar.tsx` | Client-safe route component | Uses shared `StockroomBrand` and `ButtonLink`; adds Primary+Plus compact `New product` link to `/products/new` per D-9; no other page action; header dimensions per §8.4 |
+| `src/app/products/(directory)/_hooks/use-products-results-model.ts` | Client results derivation | Reads `selectSessionLocalCreated` and session rows from the cached default page; when the flag is true and search/category/sort is active, upgrades the plan with `toFullListPlan`, filters session rows by title substring, merges session-first dedupe with full server data, and runs `applyClientStage` (category/sort/page) so totals/ranges/pagination include session rows; default unfiltered page keeps retained-row slicing (`products.slice(0, PAGE_SIZE)`); tests in §11 |
+| `src/app/products/(directory)/_lib/query-plan.ts` | Pure query plan | Phase 1 `buildQueryPlan`/`applyClientStage` unchanged; adds `toFullListPlan(plan)` (`limit: 0`, `mode: "client"`, drop `skip`, keep `sortBy`/`order`; existing client plans unchanged) and allows `mode: "client"` for `getProducts`; tests cover all server/client plan shapes |
+| `src/app/products/(directory)/_lib/session-overlay.ts` | Pure overlay helpers | `isSessionLocalProduct`, `matchesSessionSearch(product, search)` (trimmed case-insensitive title substring mirroring DummyJSON search), `mergeSessionOverlayProducts(session, server)` (session-first, dedupe by id, no input mutation); unit tests cover matching/dedupe order |
+| `src/app/products/(directory)/_components/ProductsDirectory.tsx` | Client directory | Consumes `pendingCreate` from draft slice with a layout effect (`patchProductCreate`, then `clearPendingCreate`) and triggers the create attempt; keeps Phase 1 directory rendering/dialogs/toasts; no other routing change |
+| `src/app/products/(directory)/_hooks/use-product-mutations.ts` | Client hook | Adds create attempt (success/failure/Retry/toasts/draft clear) and local branches for `isSessionLocal` edit/delete with 20% simulation; API-product paths unchanged; exposes pending ids |
+| `src/app/products/(directory)/_hooks/use-product-categories.ts` | Removed | Moved to `src/hooks/use-product-categories.ts`; all imports updated |
 | Tests | Moved/updated | Existing `*.test.tsx` move with shared primitives/wizard files and update imports; new tests in §11 |
 
 Server/client boundary rules: `src/app/products/new/page.tsx` and `loading.tsx` stay server; only
@@ -941,10 +1044,12 @@ routes import only from `src/components`, `src/hooks`, `src/lib`, `src/store` an
   disabled until successful. Continue/Back/Review/Edit never wait for priming. There is no automatic
   priming retry. Only one priming request can exist per route mount because RTK Query dedupes the
   same args.
-- **Synthesized product identity:** `allocateSessionIdentity` returns negative integer ids and
-  product-level `SKU-NEW-nnnn` in order; `buildCreatedProduct` uses the rules in §6.1 and validates
-  again through the form schema before submit. `POST` response id `195` and partial fields are ignored
-  for identity. The product-level sku is display-only; variation SKUs remain the entered ones.
+- **Synthesized product identity:** `allocateSessionIdentity(values)` returns negative integer ids
+  and product-level `CAT-BRD-TITLE-NNN` SKUs via `buildProductSku` (§6.1) in order; `use-new-product-submit`
+  passes validated category/brand/title values; `buildCreatedProduct` uses the rules in §6.1 and
+  validates again through the form schema before submit. `POST` response id `195` and partial fields
+  are ignored for identity. The product-level sku is display-only; variation SKUs remain the entered
+  ones under `SKU_PATTERN`.
 - **Create queue and navigation:** on valid Step 4, `use-new-product-submit` only runs when priming
   is successful: (a) ensures `saveDraft`/`writeDraft` holds the Step 4 draft, (b) calls
   `queueCreate({ product, request, queuedAt: Date.now() })`, and (c) `router.push("/products?page=1",
@@ -1008,6 +1113,15 @@ routes import only from `src/components`, `src/hooks`, `src/lib`, `src/store` an
   the directory attempt guard prevents a second attempt for the same local id; Retry is disabled by
   the toast queue until the prior attempt settles (existing Phase 1 toast action disabled pattern).
   Draft autosave is paused while the Resume dialog is open and disabled after the form unmounts.
+- **Session overlay and effective query plan:** `useProductsResultsModel` selects
+  `selectSessionLocalCreated` and cached default-page data with `productsApi.endpoints.getProducts.select({ limit: PAGE_SIZE, skip: 0 })`.
+  When `sessionLocalCreated` is true and search, category or sort is active, it calls
+  `toFullListPlan(plan)`, fetches the full matching server list (`limit: 0`, no `skip`), filters
+  cached default-page session rows by `matchesSessionSearch`, merges them session-first with dedupe
+  by id, and derives `visibleProducts`/`derivedTotal` via `applyClientStage`. Default unfiltered
+  first page keeps the original paged plan and retained-row slicing; local edit/delete in filtered
+  views updates the default cache and overlay without extra requests; deleting the last session row
+  keeps the flag true and the full-list plan active. Reload resets flag/cache to Phase 1.
 
 ### 8.3 Draft hook and hydration timeline
 
@@ -1347,8 +1461,9 @@ navigation.
   `@reduxjs/toolkit`/`react-redux`, `next`, Tailwind and testing stack cover everything;
   `localStorage` is a Web API. No UUID, date, storage, toast, drawer or form library is added.
 - **Secrets/configuration:** no secrets. `PRODUCT_DRAFT_STORAGE_KEY = "stockroom.product-draft.v1"`,
-  `PRODUCT_DRAFT_SCHEMA_VERSION = 1`, `SESSION_SKU_PREFIX = "SKU-NEW-"` and the updated `SKU_PATTERN`
-  live in `src/constants/inventory.ts`; `API_BASE_URL` remains `https://dummyjson.com`. No new env
+  `PRODUCT_DRAFT_SCHEMA_VERSION = 1`, `SESSION_PRODUCT_SKU_PATTERN = /^[A-Z]{3}-[A-Z]{3}-[A-Z]{3}-[0-9]{3}$/`
+  and the variation `SKU_PATTERN` live in `src/constants/inventory.ts`; `API_BASE_URL` remains
+  `https://dummyjson.com`. No new env
   var, cookie, header, proxy rule or CSP directive is added; existing CSP/nonce/HSTS/nosniff/
   Referrer-Policy stay from Phase 1 §9.3.
 - **Package scripts / gates:** unchanged (`npm run verify` chains lint, typecheck, format:check,
@@ -1523,14 +1638,18 @@ Verification uses Vitest, RTL and MSW unless another method is named. Every crit
     only when fragile is on; both conditional keys absent when off; no `sku`/`rating`/thumbnail/
     `isSessionLocal` fields. Variations send `SKU-RED-1001` etc; the 3-letter SKU rule applies.
     Any HTTP 2xx response (including the documented 201 partial body and id 195, or an empty/non-JSON
-    body) is accepted as `{ ok: true }`; the app ignores all response fields for identity. Consecutive fresh creates allocate local ids `-1`, `-2` and product SKUs
-    `SKU-NEW-0001`, `SKU-NEW-0002`; saved row/edit header shows `SKU-NEW-0001`, rating 0, empty
-    thumbnail, availability mapped from stock (0 Out / 1–12 Low / ≥13 In), `isSessionLocal: true`.
+    body) is accepted as `{ ok: true }`; the app ignores all response fields for identity. Consecutive fresh creates allocate local ids `-1`, `-2` and DummyJSON-style
+    product SKUs via `buildProductSku` (`CAT-BRD-TITLE-NNN`; e.g. category `home-decoration`, brand
+    `Lume`, title `Desk lamp` → `HOM-LUM-DES-001`, second `HOM-LUM-DES-002`); saved row/edit header
+    shows the allocated SKU, rating 0, empty thumbnail, availability mapped from stock (0 Out /
+    1–12 Low / ≥13 In), `isSessionLocal: true`.
 16. **Create success.** On 201 the optimistic row stays, badge resolves to the stock-derived status,
-    Edit/Delete become enabled, `completeCreate` + localStorage clear remove the draft, and a 4 s
-    success Toast (role status, no action) shows `Product created` / `<title> added to the
-    directory.` No refetch or invalidation runs; the row remains editable in the same session; a
-    full reload shows the original 194 products and no draft prompt on `/products/new`.
+    Edit/Delete become enabled, `completeCreate` clears the draft/pending and sets
+    `sessionLocalCreated: true` + localStorage clear removes the draft, and a 4 s success Toast
+    (role status, no action) shows `Product created` / `<title> added to the directory.` No refetch
+    or invalidation runs; the row remains editable in the same session and appears in
+    search/category/sort per §4.6/AC21; a full reload shows the original 194 products and no draft
+    prompt on `/products/new`.
 17. **Create failure and Retry.** With `Math.random` at `0.1` (simulated) or an MSW 500/network
     error, zero HTTP request is sent for the simulated draw (one failing request for 500/network);
     the optimistic row disappears, total/range revert to 194/`1–12 of 194`, pending clears, the draft
@@ -1543,9 +1662,11 @@ Verification uses Vitest, RTL and MSW unless another method is named. Every crit
 18. **Edit from created product pre-fill.** Clicking pencil on a session-created row opens the
     Edit product dialog/sheet with all created properties pre-filled: title, brand, category,
     description, base price, stock, discount, every variation row, weight/width/height/depth,
-    fragile state, and when checked hazardous and notes. Header shows `SKU-NEW-0001 - <category> -
-    step N of 4`; no draft prompt/autosave exists in Edit; shared schema/SKU 3-letter validation
-    applies; every value edits under the Phase 1 share/step rules.
+    fragile state, and when checked hazardous and notes. Header shows the synthesized
+    `CAT-BRD-TITLE-NNN` SKU (`<sku> - <category> - step N of 4`, e.g.
+    `HOM-LUM-DES-001 - Home Decoration - step 1 of 4`); no draft prompt/autosave exists in Edit;
+    shared variation SKU `SKU-XXX-0000` validation applies; every value edits under the Phase 1
+    share/step rules.
 19. **Session-created Edit is local-only.** Saving an edit to a session product applies optimistic
     values to cached rows and pending `Saving…`; **no PATCH request** is sent (MSW request count 0).
     With `Math.random` < 0.2 the optimistic change rolls back and Toast shows `Couldn't update
@@ -1553,27 +1674,37 @@ Verification uses Vitest, RTL and MSW unless another method is named. Every crit
     a fresh draw and no request; with > 0.2 success keeps values, preserving `isSessionLocal: true`
     so a second Edit and Delete also stay local; success Toast `Product updated` / `<title> -
     <price>`; no refetch. Edited values are reflected on reopening Edit (e.g., changed variation
-    and notes).
+    and notes). In search/category/sort views the overlay updates the edited values immediately
+    with zero GET/PATCH; changing category filters the row out/in per the active category view.
 20. **Session-created Delete is local-only.** Trash on a session-created row shows the Phase 1
     `Delete product?` dialog; Cancel/Escape sends no mutation/delete; confirm optimistically removes
     the row and decrements cached total/range. With `Math.random` < 0.2 no DELETE request runs,
     `patch.undo()` restores the row/range and error Toast `Couldn't delete product` / `Rolled back
     to the previous list.` + Retry; Retry with > 0.2 removes locally and shows `Product deleted` /
     `<title> removed from the directory.`; zero DELETE requests in every branch; actions disabled
-    while pending; page clamp follows Phase 1 if needed. Reload removes session rows.
-21. **Repeated creates and no collision.** Creating two products in one page session produces rows
-    with ids `-1`/`-2`, SKUs `SKU-NEW-0001`/`SKU-NEW-0002`, both visible on the default page and
-    individually editable/deletable with no row collision; each create after success starts a blank
-    Step 1 with no prompt and no draft; fixed DummyJSON id 195 never appears as a row key. A failed
-    create leaves the draft prompt on return; Retry from the Toast and re-opening/resuming the draft
-    stay a single pending handoff. Searching, filtering, sorting or moving past page 1 uses other
-    query keys and does not include the session-created rows; reload returns 194 API rows.
+    while pending; page clamp follows Phase 1 if needed. In search/category/sort views the overlay
+    removes/restores the row immediately with zero GET/DELETE, and deleting the last session row
+    keeps `sessionLocalCreated` true so no refetch occurs. Reload removes session rows.
+21. **Repeated creates, no collision and session overlay.** Creating two products in one page session
+    produces rows with ids `-1`/`-2` and DummyJSON-style SKUs `CAT-BRD-TITLE-001`/`...-002` via
+    `buildProductSku` (§6.1), both visible on the default page and individually editable/deletable
+    with no row collision; each create after success starts a blank Step 1 with no prompt and no
+    draft; fixed DummyJSON id 195 never appears as a row key. A failed create leaves the draft prompt
+    on return; Retry from the Toast and re-opening/resuming the draft stay a single pending handoff.
+    While `sessionLocalCreated` is true, search/category/sort views request the full matching server
+    list (`limit: 0`, no skip) via `toFullListPlan`, overlay matching session-created rows (title
+    substring, category membership, shared sort comparator, combined total/range/pagination) and
+    local edit/delete updates the overlay with zero GET/PATCH/DELETE; default unfiltered page 1 keeps
+    its cached paged path (no extra GET after create). Moving to default page 2+ still uses Phase 1
+    server `skip=(page-1)*12` and does not include session rows; reload returns 194 API rows and
+    clears the flag.
 22. **Phase 1 regression guard.** `/products` browse, search debounce, category, sort, pagination,
     three-way sync (C3C), skeleton/pager rules, API-product Edit/Delete with simulated failures and
     rollback/toasts, accessibility and security tests still pass after shared refactor. API-origin
     Edit uses shared wizard with the same Phase 1 copy/behavior, still sends PATCH/DELETE with the
     20% draw, and its Edit dialog never opens the draft prompt or writes localStorage. The only
-    accepted changes are the 3-letter SKU rule, shared file paths, Topbar action and `isSessionLocal`
+    accepted changes are the 3-letter variation SKU rule, DummyJSON-style session product SKUs,
+    session overlay for search/category/sort, shared file paths, Topbar action and `isSessionLocal`
     preservation.
 23. **Accessibility.** Playwright axe on `/products/new` (Step 1, validation errors, Step 2 with
     variations, Step 3 fragile on, Step 4 Review, Resume dialog open) and `/products` reports zero
@@ -1624,9 +1755,15 @@ Unit tests (Vitest; colocated with the modules):
   missing fields, wrong types, wrong/missing schemaVersion remove the key and return null; storage
   getItem/setItem throws are caught; SSR/window undefined returns null; no logs.
 - **Draft slice (`product-draft-slice.test.ts`):** hydrate/save/discard/queueCreate/clearPendingCreate/
-  completeCreate; queueCreate no-op when pending; selectors draftTitle fallback `Untitled product`.
-- **Session product (`session-product.test.ts`):** sequence -1/-2 and SKU-NEW-0001/0002; reset hook
-  test only; synthesized fields/defaults/availability/conditional fields; variation copy.
+  completeCreate; queueCreate no-op when pending; `completeCreate` sets `sessionLocalCreated: true`
+  which survives later local cleanup/pending clear and resets on reload; selectors
+  `selectSessionLocalCreated` and draftTitle fallback `Untitled product`.
+- **Session product SKU (`product-sku.test.ts`):** all 24 DummyJSON category prefixes; brand/title
+  normalization and `BRD`/`PRD` fallbacks; `GRO-BRD-WAT-042` example; 3-digit sequence padding;
+  output matches `SESSION_PRODUCT_SKU_PATTERN`.
+- **Session product (`session-product.test.ts`):** `allocateSessionIdentity(values)` sequence -1/-2
+  and `CAT-BRD-TITLE-001`/`...-002` (e.g. `SMA-PRO-SPE-001` for the test values); reset hook restarts
+  id and suffix; synthesized fields/defaults/availability/conditional fields; variation copy.
 - **Cache patch (`cache-patch.test.ts`):** `patchProductCreate` prepends without dropping rows,
   increments total, is a no-op for an id already present, and `undo()` restores the exact prior
   snapshot; no-op when cached default page absent; update/delete work on negative ids;
@@ -1638,7 +1775,17 @@ Unit tests (Vitest; colocated with the modules):
   unchanged; `simulateSessionMutation` draws once and resolves/rejects without HTTP.
 - **Results model (`use-products-results-model.test.ts`):** a default-page cache array of 13 rows
   renders exactly 12 visible rows (first 12 including session rows); local delete exposes the
-  retained 12th server row; client-mode slices unchanged; page range uses sliced length.
+  retained 12th server row; with `sessionLocalCreated` true, search-only (`q` + `limit: 0`, title
+  substring), category-only (`slug` + `limit: 0`, category match/drop after local edit), sort-only
+  (`limit: 0` + `sortBy`/`order`, session row sorted with server rows incl. last-page placement),
+  and combined client-mode views overlay session rows with combined totals; deleting the last
+  session row in a filtered view causes zero GET/POST/PATCH/DELETE; no-session views keep Phase 1
+  paged requests and client-mode slices unchanged.
+- **Query plan (`query-plan.test.ts`):** `toFullListPlan` expands search/category/sort server plans
+  to `{ limit: 0, mode: "client" }` (retaining `sortBy`/`order`, dropping `skip`) and returns existing
+  client plans unchanged; Phase 1 `buildQueryPlan`/`applyClientStage` outputs unchanged.
+- **Session overlay helpers (`session-overlay.test.ts`):** `isSessionLocalProduct`; title-only
+  case-insensitive trimmed search matching; session-first merge dedupes by id without mutating input.
 - **Wizard components:** React Hook Form integration with RTL for each step; focus first invalid
   order; Back/Edit preservation; Variations add/remove row identity and duplicate path; conditional
   uncheck clears errors/omits keys; Resume dialog focus trap/Escape/backdrop no-close/initial focus;
@@ -1660,6 +1807,11 @@ Integration tests (Vitest + RTL + MSW):
   once; delayed priming keeps `Save product` disabled with no `Saving…`; priming failure shows
   inline `Couldn't load the directory. Try again.` + `Retry` and sends no POST; a successful Retry
   enables Save. Cache-hit path sends no priming GET.
+- **Session overlay:** after a successful create, search/category/sort views issue full-list
+  `limit=0` requests (no skip), include matching session rows with correct sort/page/total/range,
+  and keep offset-free client pagination; local edit/delete in a filtered view updates/removes the
+  overlay with zero GET/PATCH/DELETE; deleting the last session row keeps the full-list plan without
+  refetch; no session create keeps Phase 1 paged requests; reload restores 194 API rows.
 - **Create failure:** `Math.random` stubs below/above 0.2 and MSW 500/network; simulated sends zero
   POST; row removed/total 194; error toast/Retry; Retry re-inserts/re-POSTs fresh random; success on
   retry; pending disables Save/Retry; double-click one request; draft key/values remain until
@@ -1704,16 +1856,19 @@ criteria it satisfies. Dependencies are listed in the last column.
 
 | # | Task | Files touched | Acceptance criteria | Depends on |
 |---|---|---|---|---|
-| 1 | Promote shared UI primitives to cross-route folders, add `ButtonLink`, update all primitive imports/tests; elevate `no-explicit-any`/`no-non-null-assertion` ESLint rules to error and fix existing violations in touched/new files; no behavior change | `src/components/Icon.tsx`, `src/components/ui/{Badge,Button,ButtonLink,FieldCheckbox,FieldHint,FieldInput,FieldSelect,FieldTextarea,ModalDialog,SegmentedView,SkeletonAvatar,SkeletonButton,SkeletonImage,SkeletonText,Toast}.tsx` plus moved tests; route components under `src/app/products/_components` and `loading.tsx`/`error.tsx` primitive imports (import lines only); delete `src/app/products/_components/ui/*`; `eslint.config.js` | AC1 (shared primitives + lint gate), AC23 (shared primitive part), AC24 (token/no raw hex), AC22 partial, AC25 (rule elevation part) | None |
-| 2 | Promote shared create/edit wizard: schema/defaults/step fields, category helpers, `CategoryErrorInline`, `StockroomBrand`, `ProductWizardForm/Stepper/Review`, categories hook, `use-product-wizard-form`; switch EditProductDialog to shared wizard in edit mode; apply 3-letter SKU rule in `SKU_PATTERN`/tests/hints; delete route-private duplicates | `src/lib/{product-wizard-schema,product-wizard-defaults,product-category-options,product-category-label}.ts`, `src/components/products/{StockroomBrand,CategoryErrorInline,ProductWizardForm,ProductWizardStepper,ProductWizardReview}.tsx`, `src/components/products/ProductWizard/{StepBasicInfo,StepPricingStock,StepShipping,VariationsField,CategoryField}.tsx`, `src/hooks/{use-product-categories,use-product-wizard-form}.ts`, `src/constants/inventory.ts` (SKU pattern only), `src/app/products/_components/{EditProductDialog,CategorySelect,FilterDrawer,ProductsTable,ProductsCardGrid}.tsx`, `src/app/products/_hooks/use-products-results-model.ts`, all route files importing the deleted category/categories paths, moved tests; delete route-private `CategoryErrorInline.test.tsx` too; delete route-private `EditProductForm/Stepper/Review/Step*`, `_lib/edit-product-*`, `_lib/category-options.ts`, `_lib/category-label.ts`, `_components/CategoryErrorInline.tsx`, `_hooks/use-product-categories.ts` | AC1 (shared wizard part), AC6 (Edit SKU), AC8 (shared copy), AC18 (defaults support), AC22 | 1 |
-| 3 | Extend product types, RTK Query create mutation, session identity/builder, cache patch/preserve marker, local-simulation helper with `simulateSessionMutation`; update BadgeStock/useProductMutations imports; add MSW POST handler/fixtures | `src/types/product.types.ts`, `src/store/api/{products-api,cache-patch,simulated-failure}.ts`, `src/lib/{session-product,product-availability,optimistic-product}.ts`, `src/app/products/_components/BadgeStock.tsx`, `src/app/products/_hooks/use-product-mutations.ts` (imports only in this task), `src/testing/msw/handlers.ts`, `src/testing/fixtures/{products,categories}.ts`, tests `products-api.test.ts`, `cache-patch.test.ts`, `session-product.test.ts`, `simulated-failure.test.ts`, `handlers.test.ts`; delete route-private `_lib/availability.ts`, `_lib/availability.test.ts`, `_lib/optimistic-product.ts`, `_lib/optimistic-product.test.ts`; update moved `optimistic-product.ts` import to `./product-availability` | AC1 (types/shared helpers), AC15, AC16 partial, AC17 partial, AC18 partial, AC19 partial, AC20 partial | 2 |
+| 1 | Promote shared UI primitives to cross-route folders, add `ButtonLink`, update all primitive imports/tests; elevate `no-explicit-any`/`no-non-null-assertion` ESLint rules to error and fix existing violations in touched/new files; no behavior change | `src/components/Icon.tsx`, `src/components/ui/{Badge,Button,ButtonLink,FieldCheckbox,FieldHint,FieldInput,FieldSelect,FieldTextarea,ModalDialog,SegmentedView,SkeletonAvatar,SkeletonButton,SkeletonImage,SkeletonText,Toast}.tsx` plus moved tests; route components under `src/app/products/(directory)/_components` and `loading.tsx`/`error.tsx` primitive imports (import lines only); delete `src/app/products/(directory)/_components/ui/*`; `eslint.config.js` | AC1 (shared primitives + lint gate), AC23 (shared primitive part), AC24 (token/no raw hex), AC22 partial, AC25 (rule elevation part) | None |
+| 2 | Promote shared create/edit wizard: schema/defaults/step fields, category helpers, `CategoryErrorInline`, `StockroomBrand`, `ProductWizardForm/Stepper/Review`, categories hook, `use-product-wizard-form`; switch EditProductDialog to shared wizard in edit mode; apply 3-letter SKU rule in `SKU_PATTERN`/tests/hints; delete route-private duplicates | `src/lib/{product-wizard-schema,product-wizard-defaults,product-category-options,product-category-label}.ts`, `src/components/products/{StockroomBrand,CategoryErrorInline,ProductWizardForm,ProductWizardStepper,ProductWizardReview}.tsx`, `src/components/products/ProductWizard/{StepBasicInfo,StepPricingStock,StepShipping,VariationsField,CategoryField}.tsx`, `src/hooks/{use-product-categories,use-product-wizard-form}.ts`, `src/constants/inventory.ts` (SKU pattern only), `src/app/products/(directory)/_components/{EditProductDialog,CategorySelect,FilterDrawer,ProductsTable,ProductsCardGrid}.tsx`, `src/app/products/(directory)/_hooks/use-products-results-model.ts`, all route files importing the deleted category/categories paths, moved tests; delete route-private `CategoryErrorInline.test.tsx` too; delete route-private `EditProductForm/Stepper/Review/Step*`, `_lib/edit-product-*`, `_lib/category-options.ts`, `_lib/category-label.ts`, `_components/CategoryErrorInline.tsx`, `_hooks/use-product-categories.ts` | AC1 (shared wizard part), AC6 (Edit SKU), AC8 (shared copy), AC18 (defaults support), AC22 | 1 |
+| 3 | Extend product types, RTK Query create mutation, session identity/builder, cache patch/preserve marker, local-simulation helper with `simulateSessionMutation`; update BadgeStock/useProductMutations imports; add MSW POST handler/fixtures | `src/types/product.types.ts`, `src/store/api/{products-api,cache-patch,simulated-failure}.ts`, `src/lib/{session-product,product-availability,optimistic-product}.ts`, `src/app/products/(directory)/_components/BadgeStock.tsx`, `src/app/products/(directory)/_hooks/use-product-mutations.ts` (imports only in this task), `src/testing/msw/handlers.ts`, `src/testing/fixtures/{products,categories}.ts`, tests `products-api.test.ts`, `cache-patch.test.ts`, `session-product.test.ts`, `simulated-failure.test.ts`, `handlers.test.ts`; delete route-private `_lib/availability.ts`, `_lib/availability.test.ts`, `_lib/optimistic-product.ts`, `_lib/optimistic-product.test.ts`; update moved `optimistic-product.ts` import to `./product-availability` | AC1 (types/shared helpers), AC15, AC16 partial, AC17 partial, AC18 partial, AC19 partial, AC20 partial | 2 |
 | 4 | Add draft slice with `queuedAt` handoff, structural draft storage helper and store wiring | `src/store/product-draft-slice.ts`, `src/store/product-draft-slice.test.ts`, `src/store/index.ts`, `src/store/store.test.ts`, `src/lib/product-draft-storage.ts`, `src/lib/product-draft-storage.test.ts` | AC1, AC10, AC11 partial, AC13, AC15 partial | 3 |
-| 5 | Enable Topbar `New product` ButtonLink and responsive header heights; update ProductsTopbar tests/screenshots | `src/app/products/_components/ProductsTopbar.tsx`, `ProductsTopbar.test.tsx`, Topbar-related e2e/visual fixtures | AC3, AC23 (link/accessibility), AC24, AC26 partial | 1, 2 |
+| 5 | Enable Topbar `New product` ButtonLink and responsive header heights; update ProductsTopbar tests/screenshots | `src/app/products/(directory)/_components/ProductsTopbar.tsx`, `ProductsTopbar.test.tsx`, Topbar-related e2e/visual fixtures | AC3, AC23 (link/accessibility), AC24, AC26 partial | 1, 2 |
 | 6 | Add `/products/new` route shell, header, skeleton and loading boundary | `src/app/products/new/page.tsx`, `page.test.tsx`, `loading.tsx`, `_components/{NewProductHeader,NewProductHeader.test,NewProductPageSkeleton,NewProductPageSkeleton.test}.tsx` | AC2, AC4 partial, AC23 (skeleton/header), AC24 partial, AC26 partial, AC27 partial | 1, 2, 5 |
 | 7 | Implement draft hook and ResumeDraftDialog: hydration, prompt, Resume/Discard, autosave subscription and storage semantics; accept `methods` supplied by owner page | `src/app/products/new/_hooks/use-product-draft.ts`, `use-product-draft.test.tsx`, `_components/ResumeDraftDialog.tsx`, `ResumeDraftDialog.test.tsx` | AC10, AC11, AC12, AC13, AC23 (dialog/keyboard) | 4, 6 |
 | 8 | Implement NewProductPage wizard wiring and submit hook: `useProductWizardForm` ownership, step state, priming gate/Retry, validation submission, queue handoff/navigation | `_components/NewProductPage.tsx`, `NewProductPage.test.tsx`, `_hooks/use-new-product-submit.ts`, `use-new-product-submit.test.tsx` | AC4, AC5, AC6, AC7, AC8, AC9, AC14 (form/nav/gate part), AC15 (request part), AC23, AC24 | 2, 3, 4, 6, 7 |
-| 9 | Wire directory create handoff and local session edit/delete in mutation hook; extend ProductsDirectory optimistic apply/expiry/clear/Toast/Retry and draft clear; slice retained rows in results model; add unit/integration coverage using task-3 MSW handlers | `src/app/products/_components/ProductsDirectory.tsx`, `ProductsDirectory.test.tsx`, `src/app/products/_hooks/use-product-mutations.ts`, `use-product-mutations.test.tsx`, `src/app/products/_hooks/use-products-results-model.ts`, `use-products-results-model.test.ts` | AC14, AC15, AC16, AC17, AC18, AC19, AC20, AC21, AC22, AC26, AC27 | 3, 4, 6, 8 |
-| 10 | Add new integration suites for draft, create, local edit/delete, direct URL and repeated creates (consume task-3 handlers/fixtures) | `src/app/products/new/inventory-wizard.test.tsx`, `src/app/products/inventory-create.test.tsx`, `inventory-local-edit.test.tsx`, `inventory-local-delete.test.tsx` | AC4–AC21, AC27 | 7, 8, 9 |
+| 9 | Wire directory create handoff and local session edit/delete in mutation hook; extend ProductsDirectory optimistic apply/expiry/clear/Toast/Retry and draft clear; slice retained rows in results model; add unit/integration coverage using task-3 MSW handlers | `src/app/products/(directory)/_components/ProductsDirectory.tsx`, `ProductsDirectory.test.tsx`, `src/app/products/(directory)/_hooks/use-product-mutations.ts`, `use-product-mutations.test.tsx`, `src/app/products/(directory)/_hooks/use-products-results-model.ts`, `use-products-results-model.test.ts` | AC14, AC15, AC16, AC17, AC18, AC19, AC20, AC21, AC22, AC26, AC27 | 3, 4, 6, 8 |
+| 9a | Scope the products loading boundary to the directory route and colocate directory modules under the `(directory)` route group (owner request after task 9): move `page.tsx`/`loading.tsx` into `(directory)`, move `_components`/`_hooks`/`_lib` and existing `inventory-{browse,delete,edit}.test.tsx` under `(directory)`, update imports; keep `products/error.tsx` at the parent boundary and `new/` private modules separate | `src/app/products/(directory)/{page,loading,page.test,loading.test}.tsx`, `src/app/products/(directory)/_components/*`, `_hooks/*`, `_lib/*`, `src/app/products/(directory)/inventory-{browse,delete,edit}.test.tsx`; no behavior change | AC2, AC27 | 9 |
+| 9b | Add session-local overlay for search/category/sort (owner amendment after task 9): `sessionLocalCreated` flag on completeCreate, `toFullListPlan` full-list plan expansion, cached default-page session rows filtered by title search/category and merged session-first, client category/sort/page slicing and combined totals/ranges/pagination; zero network for local edit/delete in filtered views; no refetch after deleting the last session row | `src/store/{product-draft-slice,product-draft-slice.test,store.test}.ts`, `src/app/products/(directory)/_lib/{query-plan,query-plan.test,session-overlay,session-overlay.test}.ts`, `src/app/products/(directory)/_hooks/use-products-results-model{,.test}.tsx` | AC16, AC19, AC20, AC21 (amended), AC22 | 9a |
+| 9c | Replace `SKU-NEW-nnnn` session SKUs with DummyJSON-style `CAT-BRD-TITLE-NNN` via `product-sku.ts` (category/brand/title 3-letter codes, `BRD`/`PRD` fallbacks, 3-digit session sequence); update allocator, submit call, constants and tests; variation `SKU-XXX-0000` rule unchanged | `src/lib/{product-sku.ts,product-sku.test.ts,session-product.ts,session-product.test.ts}`, `src/constants/inventory.ts`, `src/app/products/new/_hooks/use-new-product-submit.ts`, affected SKU fixtures/tests | AC15, AC16, AC18, AC19, AC21 (amended) | 3, 9a |
+| 10 | Add new integration suites for draft, create, local edit/delete, direct URL and repeated creates (consume task-3 handlers/fixtures) | `src/app/products/new/inventory-wizard.test.tsx`, `src/app/products/(directory)/inventory-create.test.tsx`, `src/app/products/(directory)/inventory-local-edit.test.tsx`, `src/app/products/(directory)/inventory-local-delete.test.tsx` | AC4–AC21, AC27 | 7, 8, 9, 9a, 9b, 9c |
 | 11 | Add Playwright wizard flow, axe, responsive visual checks, performance/budget verification; update existing e2e suites for shared paths/SKU/Topbar | `e2e/inventory-wizard.spec.ts`, `e2e/inventory-browse.spec.ts`, `e2e/inventory-edit.spec.ts`, `e2e/inventory-delete.spec.ts`, `playwright.config.ts` if needed, screenshot/budget scripts, `test-results` not committed | AC23, AC24, AC25 partial, AC26, AC27 | 10 |
 | 12 | Update documentation: record Phase 2 amendments/overrides/SKU/localStorage/shared folders in `AGENTS.md` and README notes; no source behavior change | `AGENTS.md`, `README.md`, owner-approved `docs/specs/02-multi-step-product-wizard.md` pointers if approved | AC1 (docs), AC25 (doc/gate record) | 1–11 |
 | 13 | Final verification and cleanup: run `npm run verify`, fix residual lint/type/test/build/security/a11y/perf issues, confirm no duplicate files or placeholders remain | Any files reported by verification; no new feature scope | AC1–AC27 | 1–12 |
@@ -1757,6 +1912,10 @@ criteria it satisfies. Dependencies are listed in the last column.
 | frontend-senior (round 4 re-review) | Low | R10 — Lint rule elevation only in task 12 after source written | Fixed: ESLint rule elevation and existing-violation fixes moved to task 1; task 12 is docs only; AC25 references task 1. §12, §10 |
 | frontend-senior (round 4 re-review) | Low | R11 — §6.2 intro vs rows type ownership wording inconsistent | Fixed: §6.2 intro now names form/schema types owned by `product-wizard-schema.ts`, request/response by `product.types.ts`, draft state types by `product-draft-slice.ts`. §6.2, §8.1 |
 
+| owner (post-task 9 amendment) | Decision | R7 accepted session limitation excluded session rows from search/category/sort | Superseded for search/category/sort by owner request: `sessionLocalCreated` + `toFullListPlan` + session overlay implemented in commit `165aa69`; §4.6, §5.4, §8.1/§8.2, AC19–AC21 and §11 updated; default page 2+ retained-row limitation stays |
+| owner (post-task 9 amendment) | Decision | Session product SKU used `SKU-NEW-nnnn` | Superseded by owner request: DummyJSON-style `CAT-BRD-TITLE-NNN` built by `src/lib/product-sku.ts` (commit `9ca49ed`); §4.4, §6.1, §6.3, §8.1/§8.2, AC15/18/21, §11 updated; variation `SKU-XXX-0000` unchanged |
+| owner (post-task 9 refactor) | Structure | Directory private modules lived under `src/app/products/_components`, `_hooks`, `_lib`; parent `loading.tsx` wrapped `/products/new` | Moved `/products` page/loading and directory modules into `src/app/products/(directory)/` (commit `727b769`); parent `products/error.tsx` still covers both routes; loading boundary scoped so `/products/new` shows only its own skeleton; paths synced throughout this spec |
+
 Owner decisions locked for Phase 2 (source of truth; recorded here and in `AGENTS.md` by task 12):
 
 | Decision / override | Owner choice | Replaces / scope |
@@ -1775,6 +1934,9 @@ Owner decisions locked for Phase 2 (source of truth; recorded here and in `AGENT
 | Session-created products are `isSessionLocal: true`; Edit/Delete are Redux-cache-only with 20% simulation, rollback/Retry, no HTTP | 12A | DummyJSON PATCH/DELETE `/products/195` 404 verified live; avoids failed rollback on created products |
 | `/products/new` primes `GET /products?limit=12&skip=0` on mount when cache lacks it; Save is enabled only after priming success (failure shows inline Retry); optimistic insert lands there; direct URL works | 13A | Adds a priming read on the new route only; Phase 1 directory request contract unchanged |
 | Shared Review/Edit wording retained (`1 - Basic information`, `2 - Pricing & variations`, `3 - Shipping & supplier`); Create/Edit must align | 14 | Design D-16 frames show middle-dot headings; owner keeps existing Edit copy |
+| Session-local rows participate in search/category/sort views: `sessionLocalCreated` flag + `toFullListPlan` full-list query + cached default-page overlay with title search, category filter, shared sort comparator and combined pagination | 15A | Supersedes R7 accepted limitation for search/category/sort; default unfiltered page 2+ still uses server `skip=(page-1)*12` and does not include session rows |
+| Product-level session SKU uses the DummyJSON-style `CAT-BRD-TITLE-NNN` pattern (category/brand/title 3-letter codes + 3-digit session sequence; `BRD`/`PRD` fallbacks) | 16A | Supersedes `SKU-NEW-nnnn`; variation SKU rule `SKU-XXX-0000` unchanged |
+| Directory route files and private modules colocate under the `(directory)` route group; `/products/loading.tsx` scopes to `/products` and `/products/new` keeps its own loading boundary | 17A | Clean boundaries per owner request; `products/error.tsx` remains one parent boundary for both routes |
 
 Phase 2 convention overrides to record (also in `AGENTS.md` task 12):
 
