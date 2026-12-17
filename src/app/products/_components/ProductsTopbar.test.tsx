@@ -15,6 +15,15 @@ describe("ProductsTopbar", () => {
     expect(screen.getByText("Stockroom")).toBeInTheDocument();
   });
 
+  it("keeps the brand row and subtitle visible at every breakpoint", () => {
+    render(<ProductsTopbar />);
+
+    const brandRow = screen.getByText("Stockroom").parentElement;
+    expect(brandRow).not.toHaveClass("hidden");
+    const subtitle = screen.getByText("Product directory");
+    expect(subtitle).not.toHaveClass("hidden");
+  });
+
   it("has no New product action and no other button", () => {
     render(<ProductsTopbar />);
 
