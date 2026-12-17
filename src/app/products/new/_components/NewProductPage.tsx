@@ -16,6 +16,7 @@ import { useNewProductSubmit } from "../_hooks/use-new-product-submit";
 import { useProductDraft } from "../_hooks/use-product-draft";
 
 import { NewProductHeader } from "./NewProductHeader";
+import { NewProductPageSkeleton } from "./NewProductPageSkeleton";
 import { ResumeDraftDialog } from "./ResumeDraftDialog";
 
 export function NewProductPage() {
@@ -52,7 +53,10 @@ export function NewProductPage() {
   return (
     <>
       <NewProductHeader />
-      <main className="mx-auto w-full max-w-[1024px] px-4 pb-12 md:px-6 lg:px-0">
+      <main
+        aria-busy={hydrated ? undefined : true}
+        className="mx-auto w-full max-w-[1024px] px-4 pb-12 md:px-6 lg:px-0"
+      >
         {hydrated ? (
           <>
             <div className="mt-3.5 md:mt-4 lg:mt-6">
@@ -74,7 +78,9 @@ export function NewProductPage() {
               onRetryPriming={retryPriming}
             />
           </>
-        ) : null}
+        ) : (
+          <NewProductPageSkeleton />
+        )}
       </main>
       {isPromptOpen ? (
         <ResumeDraftDialog

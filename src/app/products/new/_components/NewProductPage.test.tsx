@@ -1,5 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
+import { renderToString } from "react-dom/server";
+import { Provider } from "react-redux";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PRODUCT_DRAFT_STORAGE_KEY } from "@/constants/inventory";
@@ -7,6 +9,7 @@ import { readProductDraft, writeProductDraft } from "@/lib/product-draft-storage
 import { EMPTY_PRODUCT_FORM_VALUES } from "@/lib/product-wizard-defaults";
 import type { ProductWizardFormValues } from "@/lib/product-wizard-schema";
 import { resetSessionProductSequenceForTests } from "@/lib/session-product";
+import { makeStore } from "@/store";
 import type { ProductDraft } from "@/store/product-draft-slice";
 import { API_ORIGIN, getRequestRecords, resetRequestLog } from "@/testing/msw/handlers";
 import { server } from "@/testing/msw/server";
@@ -109,11 +112,27 @@ afterEach(() => {
 });
 
 describe("NewProductPage", () => {
+  it("renders the shared skeleton inside an aria-busy main before hydration", () => {
+    const html = renderToString(
+      <Provider store={makeStore()}>
+        <NewProductPage />
+      </Provider>,
+    );
+
+    expect(html).toContain('aria-busy="true"');
+    expect(html).toContain("Loading product draft…");
+    expect(html).toContain("Product title");
+    expect(html).toContain("3–100 characters");
+    expect(html).not.toContain('id="product-wizard-title"');
+    expect(html).not.toContain(">Continue</button>");
+  });
+
   it("renders a blank Step 1 with only Continue and primes the directory page once", async () => {
     const { store } = renderWithStore(<NewProductPage />);
 
     expect(screen.getByRole("heading", { level: 1, name: "New product" })).toBeInTheDocument();
     expect(screen.getByRole("banner")).toBeInTheDocument();
+    expect(screen.getByRole("main")).not.toHaveAttribute("aria-busy");
     expect(screen.getAllByRole("main")).toHaveLength(1);
     const stepper = screen.getByRole("list", { name: "Product steps" });
     expect(within(stepper).getByText("Basic info")).toBeInTheDocument();
