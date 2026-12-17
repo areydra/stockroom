@@ -1,9 +1,10 @@
 # AGENTS.md
 
 This repository follows the **Frontend Code Convention (React + Next.js Web)**
-(`conventions/frontend-web`, gbrain) together with the project specification in
-`docs/specs/01-inventory-directory-and-real-time-sync.md`. Where the spec records an
-owner-approved override, the spec wins.
+(`conventions/frontend-web`, gbrain) together with the project specifications in
+`docs/specs/01-inventory-directory-and-real-time-sync.md` (Phase 1) and
+`docs/specs/02-multi-step-product-wizard.md` (Phase 2). Where a spec records an owner-approved
+override, the spec wins.
 
 ## Gates
 
@@ -15,6 +16,10 @@ npm run lint && npm run typecheck && npm run format:check && npm run test && npm
 
 `npm run verify` chains exactly those six commands. A task is not done until every command passes.
 
+Browser E2E is `npm run test:e2e` (Playwright; builds and starts the app on port 3100; use
+`npm run test:e2e -- --headed` to watch). Run it for E2E-touching work; docs-only tasks use the
+six-command gate above.
+
 ## Owner-approved overrides (spec section 13)
 
 | Override                                                                                                                                                                                                                                                                   | Replaces                                                                                             |
@@ -23,6 +28,7 @@ npm run lint && npm run typecheck && npm run format:check && npm run test && npm
 | 3-way sync (C3C): Redux `filters` is the source of truth after URL hydration; the URL is a bidirectional mirror; RTK Query args/cache key derive from Redux filters                                                                                                        | Flow doc fixed decision that the URL is the single source of truth and filters are not kept in Redux |
 | RTK Query cache lives in `src/store/api/` instead of `queries/`                                                                                                                                                                                                            | Convention `data-fetching` example layout                                                            |
 | Contrast exception C1B: keep the exact design hexes for text pairs that fail WCAG AA normal-text contrast (`#8F8F99` text on white/sunken/canvas, `#D4441C` on `#FDEDE7`, `#1B7F4B` on `#E3F5EA`). Do not darken tokens. Axe excludes only the affected contrast selectors | Convention `routing-errors-and-a11y` contrast rule                                                   |
+| Phase 2 UI: pixel styling, layout measurements and drawn copy follow `Stockroom.figcraft`; wizard logic, flow, data, validation, state, accessible names, focus and ARIA semantics follow `docs/specs/02-multi-step-product-wizard.md`                                     | Convention/figcraft default precedence where visual styling and behavior conflict                    |
 
 ## Project-specific rules
 
@@ -31,11 +37,25 @@ npm run lint && npm run typecheck && npm run format:check && npm run test && npm
 - Palette tokens only in JSX; no raw hex colours in `className` (enforced by ESLint).
 - Routes may not import another route's private folders (enforced by ESLint about `@/app/*/\*\*/_*`).
 - One component per file: every `.tsx` component file exports exactly one React component;
-  additional components (including skeletons) get their own PascalCase `.tsx` file; non-component
-  helpers may share the file. Orchestration lives in `_hooks/` custom hooks, pure derivations in
-  `_lib/` (gbrain `conventions/frontend-web/structure-and-naming` and `components-and-state`).
-- The Phase 1 scope has no `/products/new` route, no draft save/resume, no Topbar "New product"
-  button, no backend, no authentication, no persistence.
+  additional components (including skeletons) get their own PascalCase `.tsx` file. Component files
+  contain only imports, exported types, the component function and code that needs its props,
+  state, hooks or handlers. Module-scope helper functions, constants, class maps and configs live
+  in route-private `_lib/`, shared domain `src/lib/`, or component-next `.ts` helper modules
+  (`button-classes.ts`, `badge-classes.ts`). Orchestration lives in `_hooks/` custom hooks, pure
+  derivations in `_lib/` (gbrain `conventions/frontend-web/structure-and-naming` and
+  `components-and-state`).
+- Phase 2 adds `/products/new` (four-step Product Wizard: Basic info → Pricing & stock → Shipping
+  → Review), autosaved draft in localStorage key `stockroom.product-draft.v1` (`schemaVersion: 1`,
+  15 form values + current step + savedAt) with `ResumeDraftDialog` Resume/Discard, and the
+  `/products?page=1` create handoff (`POST /products/add`, simulated 20% failure, optimistic session
+  row, 5000 ms pending-create expiry). Session-local create/edit/delete run in memory (no PATCH or
+  DELETE for session rows); session rows join search/category/sort through the cached default-page
+  overlay and full-list `limit=0` queries. There is no backend, no authentication, and no
+  persistence beyond the localStorage draft and in-memory RTK Query cache; reload resets session
+  rows.
+- Session product SKUs follow DummyJSON `CAT-BRD-TITLE-NNN` (first three uppercase letters of
+  category/brand/title; `BRD`/`PRD` fallbacks for missing brand/short title; 3-digit session
+  sequence). Variation SKUs keep the `SKU-XXX-0000` (`SKU_PATTERN`) rule.
 - Where the design file (`Stockroom.figcraft`) and the spec disagree, the spec governs logic,
   data and dynamic values; the figcraft file governs UI styling and layout measurements.
 
