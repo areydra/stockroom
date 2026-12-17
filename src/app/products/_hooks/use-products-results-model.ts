@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 
+import { useProductCategories } from "@/hooks/use-product-categories";
 import type { Category, FiltersState, Product } from "@/types/product.types";
 
 import { getTotalPages } from "../_lib/pagination";
@@ -17,7 +18,6 @@ import {
 } from "../_lib/results-state";
 
 import { useActiveProductsQuery } from "./use-active-products-query";
-import { useProductCategories } from "./use-product-categories";
 
 export type ProductsResultsModelInput = {
   plan: QueryPlan;

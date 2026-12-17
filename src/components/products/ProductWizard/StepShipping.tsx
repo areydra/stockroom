@@ -7,8 +7,7 @@ import { useFormContext } from "react-hook-form";
 import { FieldCheckbox } from "@/components/ui/FieldCheckbox";
 import { FieldInput } from "@/components/ui/FieldInput";
 import { FieldTextarea } from "@/components/ui/FieldTextarea";
-
-import type { EditProductFormValues } from "../../_lib/edit-product-schema";
+import type { ProductWizardFormValues } from "@/lib/product-wizard-schema";
 
 export function StepShipping() {
   const {
@@ -16,7 +15,7 @@ export function StepShipping() {
     watch,
     clearErrors,
     formState: { errors },
-  } = useFormContext<EditProductFormValues>();
+  } = useFormContext<ProductWizardFormValues>();
   const requiresSpecialHandling = watch("requiresSpecialHandling");
 
   useEffect(
@@ -30,9 +29,9 @@ export function StepShipping() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-x-6 gap-y-4 md:grid-cols-3">
         <FieldInput
-          id="edit-product-weight"
+          id="product-wizard-weight"
           label="Weight (kg)"
           hint="Required, greater than 0"
           error={errors.weight?.message}
@@ -40,9 +39,9 @@ export function StepShipping() {
           {...register("weight")}
         />
       </div>
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-x-6 gap-y-4 md:grid-cols-3">
         <FieldInput
-          id="edit-product-width"
+          id="product-wizard-width"
           label="Width (cm)"
           hint="Required, greater than 0"
           error={errors.width?.message}
@@ -50,7 +49,7 @@ export function StepShipping() {
           {...register("width")}
         />
         <FieldInput
-          id="edit-product-height"
+          id="product-wizard-height"
           label="Height (cm)"
           hint="Required, greater than 0"
           error={errors.height?.message}
@@ -58,7 +57,7 @@ export function StepShipping() {
           {...register("height")}
         />
         <FieldInput
-          id="edit-product-depth"
+          id="product-wizard-depth"
           label="Depth (cm)"
           hint="Required, greater than 0"
           error={errors.depth?.message}
@@ -68,7 +67,7 @@ export function StepShipping() {
       </div>
 
       <FieldCheckbox
-        id="edit-product-fragile"
+        id="product-wizard-fragile"
         label="Requires special fragile handling"
         hint="Hazardous declaration and shipping notes become mandatory"
         error={errors.requiresSpecialHandling?.message}
@@ -81,14 +80,14 @@ export function StepShipping() {
             SPECIAL HANDLING · REQUIRED BECAUSE FRAGILE IS CHECKED
           </p>
           <FieldCheckbox
-            id="edit-product-hazardous"
+            id="product-wizard-hazardous"
             label="Hazardous material disclaimer"
             hint="Required when special handling is on"
             error={errors.hazardousMaterialDisclaimer?.message}
             {...register("hazardousMaterialDisclaimer")}
           />
           <FieldTextarea
-            id="edit-product-notes"
+            id="product-wizard-notes"
             label="Special shipping notes"
             hint="Minimum 10 characters"
             error={errors.specialShippingNotes?.message}

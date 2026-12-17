@@ -2,35 +2,31 @@
 
 import { useEffect } from "react";
 
-import { yupResolver } from "@hookform/resolvers/yup";
-import { FormProvider, useForm, type Path, type Resolver } from "react-hook-form";
+import { FormProvider, type Path, type UseFormReturn } from "react-hook-form";
 
 import { Button } from "@/components/ui/Button";
-import type { Product, UpdateProductRequest } from "@/types/product.types";
+import { cn } from "@/lib/cn";
+import type { ProductWizardFormValues, ProductWizardStep } from "@/lib/product-wizard-schema";
 
-import { toUpdateProductRequest, productToFormDefaults } from "../_lib/edit-product-defaults";
-import {
-  editProductSchema,
-  type EditProductFormValues,
-  type EditStep,
-} from "../_lib/edit-product-schema";
+import { StepBasicInfo } from "./ProductWizard/StepBasicInfo";
+import { StepPricingStock } from "./ProductWizard/StepPricingStock";
+import { StepShipping } from "./ProductWizard/StepShipping";
+import { ProductWizardReview } from "./ProductWizardReview";
 
-import { StepBasicInfo } from "./EditProduct/StepBasicInfo";
-import { StepPricingStock } from "./EditProduct/StepPricingStock";
-import { StepShipping } from "./EditProduct/StepShipping";
-import { EditProductReview } from "./EditProductReview";
+export type ProductWizardFormMode = "create" | "edit";
 
-export type EditProductFormProps = {
-  product: Product;
-  currentStep: EditStep;
+export type ProductWizardFormProps = {
+  methods: UseFormReturn<ProductWizardFormValues>;
+  mode: ProductWizardFormMode;
+  currentStep: ProductWizardStep;
   categoryLabel: string;
-  onStepChange: (step: EditStep) => void;
-  onCategoryChange: (slug: string) => void;
-  onCancel: () => void;
-  onSubmit: (request: UpdateProductRequest) => void;
+  onStepChange: (step: ProductWizardStep) => void;
+  onCancel?: () => void;
+  onCategoryChange?: (slug: string) => void;
+  onSubmit: (values: ProductWizardFormValues) => void;
 };
 
-const STEP_FIELDS: Record<EditStep, readonly Path<EditProductFormValues>[]> = {
+const STEP_FIELDS: Record<ProductWizardStep, readonly Path<ProductWizardFormValues>[]> = {
   1: ["title", "brand", "category", "description"],
   2: ["price", "stock", "discount", "variations"],
   3: [
@@ -47,32 +43,27 @@ const STEP_FIELDS: Record<EditStep, readonly Path<EditProductFormValues>[]> = {
 
 const VARIATION_KEYS = ["color", "size", "sku", "extraPrice"] as const;
 
-export function EditProductForm({
-  product,
+export function ProductWizardForm({
+  methods,
+  mode,
   currentStep,
   categoryLabel,
   onStepChange,
-  onCategoryChange,
   onCancel,
+  onCategoryChange,
   onSubmit,
-}: EditProductFormProps) {
-  const methods = useForm<EditProductFormValues>({
-    defaultValues: productToFormDefaults(product),
-    resolver: yupResolver(editProductSchema) as unknown as Resolver<EditProductFormValues>,
-    mode: "onSubmit",
-    shouldFocusError: false,
-  });
+}: ProductWizardFormProps) {
   const { trigger, getValues, getFieldState, setFocus, watch } = methods;
   const category = watch("category");
 
   useEffect(
     function reportCategorySlug() {
-      onCategoryChange(category);
+      if (category !== undefined) onCategoryChange?.(category);
     },
     [category, onCategoryChange],
   );
 
-  function firstInvalidPath(step: EditStep): Path<EditProductFormValues> | null {
+  function firstInvalidPath(step: ProductWizardStep): Path<ProductWizardFormValues> | null {
     for (const field of STEP_FIELDS[step]) {
       if (getFieldState(field).error) return field;
     }
@@ -80,7 +71,7 @@ export function EditProductForm({
       const rows = getValues("variations");
       for (let index = 0; index < rows.length; index += 1) {
         for (const key of VARIATION_KEYS) {
-          const path = `variations.${index}.${key}` as Path<EditProductFormValues>;
+          const path = `variations.${index}.${key}` as Path<ProductWizardFormValues>;
           if (getFieldState(path).error) return path;
         }
       }
@@ -88,12 +79,12 @@ export function EditProductForm({
     return null;
   }
 
-  function focusFirstInvalid(step: EditStep) {
+  function focusFirstInvalid(step: ProductWizardStep) {
     const path = firstInvalidPath(step);
     if (path) setFocus(path);
   }
 
-  async function validateCurrentStep(step: EditStep): Promise<boolean> {
+  async function validateCurrentStep(step: ProductWizardStep): Promise<boolean> {
     const valid = await trigger([...STEP_FIELDS[step]], { shouldFocus: false });
     if (!valid) focusFirstInvalid(step);
     return valid;
@@ -102,18 +93,18 @@ export function EditProductForm({
   async function handleContinue() {
     if (currentStep === 4) return;
     if (await validateCurrentStep(currentStep)) {
-      onStepChange((currentStep + 1) as EditStep);
+      onStepChange((currentStep + 1) as ProductWizardStep);
     }
   }
 
   function handleBack() {
-    if (currentStep > 1) onStepChange((currentStep - 1) as EditStep);
+    if (currentStep > 1) onStepChange((currentStep - 1) as ProductWizardStep);
   }
 
   async function handleSave() {
     const valid = await trigger(undefined, { shouldFocus: false });
     if (!valid) {
-      let invalidStep: EditStep = 1;
+      let invalidStep: ProductWizardStep = 1;
       for (const step of [1, 2, 3] as const) {
         if (firstInvalidPath(step)) {
           invalidStep = step;
@@ -130,8 +121,10 @@ export function EditProductForm({
       }
       return;
     }
-    onSubmit(toUpdateProductRequest(getValues()));
+    onSubmit(getValues());
   }
+
+  const isCreate = mode === "create";
 
   return (
     <FormProvider {...methods}>
@@ -151,7 +144,7 @@ export function EditProductForm({
           {currentStep === 2 ? <StepPricingStock /> : null}
           {currentStep === 3 ? <StepShipping /> : null}
           {currentStep === 4 ? (
-            <EditProductReview
+            <ProductWizardReview
               values={watch()}
               categoryLabel={categoryLabel}
               onEditStep={onStepChange}
@@ -160,16 +153,24 @@ export function EditProductForm({
         </div>
 
         <div className="sticky bottom-0 z-10 shrink-0 border-t border-warm-200 bg-white px-4 pt-[35px] pb-11 md:border-t-0 md:px-8 md:pt-0 md:pb-14">
-          <div className="grid grid-cols-2 gap-4 md:flex md:justify-end md:gap-3">
+          <div
+            className={cn(
+              isCreate
+                ? "flex flex-col-reverse gap-4 md:flex-row md:justify-end md:gap-3"
+                : "grid grid-cols-2 gap-4 md:flex md:justify-end md:gap-3",
+            )}
+          >
             {currentStep === 1 ? (
-              <Button
-                variant="secondary"
-                type="button"
-                onClick={onCancel}
-                className="w-full md:w-[148px]"
-              >
-                Cancel
-              </Button>
+              isCreate ? null : (
+                <Button
+                  variant="secondary"
+                  type="button"
+                  onClick={onCancel}
+                  className="w-full md:w-[148px]"
+                >
+                  Cancel
+                </Button>
+              )
             ) : (
               <Button
                 variant="secondary"
@@ -194,7 +195,7 @@ export function EditProductForm({
                 onClick={() => void handleSave()}
                 className="w-full md:w-[148px]"
               >
-                Save changes
+                {isCreate ? "Save product" : "Save changes"}
               </Button>
             )}
           </div>

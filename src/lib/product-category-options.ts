@@ -1,6 +1,6 @@
 import type { Category } from "@/types/product.types";
 
-import { getCategoryLabel } from "./category-label";
+import { getCategoryLabel } from "./product-category-label";
 
 export type CategoryOption = {
   value: string | null;

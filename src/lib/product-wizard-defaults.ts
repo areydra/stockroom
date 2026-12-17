@@ -1,13 +1,30 @@
+import type { ProductWizardFormValues } from "@/lib/product-wizard-schema";
 import type { Product, UpdateProductRequest } from "@/types/product.types";
 
-import type { EditProductFormValues } from "./edit-product-schema";
+export const EMPTY_PRODUCT_FORM_VALUES: ProductWizardFormValues = {
+  title: "",
+  brand: "",
+  category: "",
+  description: "",
+  price: "",
+  stock: "",
+  discount: "",
+  variations: [],
+  weight: "",
+  width: "",
+  height: "",
+  depth: "",
+  requiresSpecialHandling: false,
+  hazardousMaterialDisclaimer: false,
+  specialShippingNotes: "",
+};
 
 function inputNumber(value: string): number {
   const trimmed = value.trim();
   return trimmed.length === 0 ? 0 : Number(trimmed);
 }
 
-export function productToFormDefaults(product: Product): EditProductFormValues {
+export function productToFormDefaults(product: Product): ProductWizardFormValues {
   return {
     title: product.title,
     brand: product.brand,
@@ -32,7 +49,7 @@ export function productToFormDefaults(product: Product): EditProductFormValues {
   };
 }
 
-export function toUpdateProductRequest(values: EditProductFormValues): UpdateProductRequest {
+export function toUpdateProductRequest(values: ProductWizardFormValues): UpdateProductRequest {
   const request: UpdateProductRequest = {
     title: values.title.trim(),
     brand: values.brand.trim(),

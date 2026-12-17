@@ -149,9 +149,7 @@ describe("EditProductDialog", () => {
     expect(screen.getAllByText("Essence Mascara Lash Princess").length).toBeGreaterThan(0);
     expect(screen.getByText("Beauty")).toBeInTheDocument();
 
-    const editButtons = screen.getAllByRole("button", { name: "Edit" });
-    const pricingEdit = editButtons[1];
-    if (!pricingEdit) throw new Error("Expected pricing edit button");
+    const pricingEdit = screen.getByRole("button", { name: "Edit pricing and variations" });
     fireEvent.click(pricingEdit);
     expect(await screen.findByLabelText("Base price")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
@@ -190,23 +188,55 @@ describe("EditProductDialog", () => {
     expect(onSave).not.toHaveBeenCalled();
   });
 
-  it("separates variations into labelled cards", async () => {
+  it("renders variation rows with column heads, add/remove controls, and focuses the new Color field", async () => {
     renderDialog();
     await screen.findByRole("dialog", { name: "Edit product" });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     await screen.findByLabelText("Base price");
 
-    expect(await screen.findByRole("heading", { name: "Variation 1" })).toBeInTheDocument();
+    const firstColor = await screen.findByRole("textbox", { name: "Color 1" });
+    expect(firstColor).toHaveValue("Red");
+    expect(screen.getByText("COLOR")).toBeInTheDocument();
+    expect(screen.getByText("SIZE")).toBeInTheDocument();
+    expect(screen.getByText("SKU CODE")).toBeInTheDocument();
+    expect(screen.getByText("EXTRA PRICE")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "One row per variation. SKU format: SKU-XXX-0000, duplicate codes are rejected.",
+      ),
+    ).toBeInTheDocument();
+
     fireEvent.click(screen.getByRole("button", { name: "Add variation" }));
 
-    const secondCard = await screen.findByRole("heading", { name: "Variation 2" });
+    const secondColor = await screen.findByRole("textbox", { name: "Color 2" });
+    await waitFor(() => {
+      expect(document.activeElement).toBe(secondColor);
+    });
     const removeSecond = screen.getByRole("button", { name: "Remove variation 2" });
-    expect(removeSecond).toBeInTheDocument();
-    expect(secondCard.closest("[data-variation-card]")).toContainElement(removeSecond);
+    expect(secondColor.closest("[data-variation-card]")).toContainElement(removeSecond);
     expect(screen.getAllByText("Color")).toHaveLength(2);
 
     fireEvent.click(removeSecond);
-    expect(screen.queryByRole("heading", { name: "Variation 2" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Color 2" })).not.toBeInTheDocument();
+  });
+
+  it("shows Use SKU-XXX-0000 for malformed SKUs and Duplicate SKU code on the later duplicate row", async () => {
+    renderDialog();
+    await screen.findByRole("dialog", { name: "Edit product" });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    await screen.findByLabelText("Base price");
+
+    const firstSku = await screen.findByRole("textbox", { name: "SKU code 1" });
+    fireEvent.change(firstSku, { target: { value: "SKU-GR-1003" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(await screen.findByText("Use SKU-XXX-0000")).toBeInTheDocument();
+
+    fireEvent.change(firstSku, { target: { value: "SKU-RED-1001" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add variation" }));
+    const secondSku = await screen.findByRole("textbox", { name: "SKU code 2" });
+    fireEvent.change(secondSku, { target: { value: "sku-red-1001" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(await screen.findByText("Duplicate SKU code")).toBeInTheDocument();
   });
 
   it("keeps the footer actions outside the scrollable step region", async () => {

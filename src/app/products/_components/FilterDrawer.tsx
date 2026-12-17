@@ -3,17 +3,15 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { Icon } from "@/components/Icon";
+import { CategoryErrorInline } from "@/components/products/CategoryErrorInline";
 import { Button } from "@/components/ui/Button";
 import { SkeletonButton } from "@/components/ui/SkeletonButton";
 import { SORT_OPTIONS, type SortOption } from "@/constants/inventory";
+import { useProductCategories } from "@/hooks/use-product-categories";
 import { cn } from "@/lib/cn";
+import { buildCategoryOptions, getCategoryLabelForValue } from "@/lib/product-category-options";
 import { selectFilters, setCategory, setSort } from "@/store/filters-slice";
 import { useAppDispatch, useAppSelector, useAppStore } from "@/store/typed-hooks";
-
-import { useProductCategories } from "../_hooks/use-product-categories";
-import { buildCategoryOptions, getCategoryLabelForValue } from "../_lib/category-options";
-
-import { CategoryErrorInline } from "./CategoryErrorInline";
 
 export type FilterDrawerProps = {
   onClose: () => void;

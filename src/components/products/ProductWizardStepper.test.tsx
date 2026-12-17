@@ -1,11 +1,16 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { EditProductStepper } from "./EditProductStepper";
+import { ProductWizardStepper } from "./ProductWizardStepper";
 
-describe("EditProductStepper", () => {
-  it("marks completed, current, and later steps in the desktop stepper", () => {
-    render(<EditProductStepper currentStep={2} />);
+describe("ProductWizardStepper", () => {
+  it("marks completed, current, and later steps in the desktop edit stepper", () => {
+    render(
+      <ProductWizardStepper
+        currentStep={2}
+        mode="edit"
+      />,
+    );
     const list = screen.getByRole("list", { name: "Edit steps" });
     const items = within(list).getAllByRole("listitem");
 
@@ -23,8 +28,25 @@ describe("EditProductStepper", () => {
     expect(items[3]).toHaveAttribute("data-step-state", "later");
   });
 
+  it("labels the create stepper as Product steps", () => {
+    render(
+      <ProductWizardStepper
+        currentStep={1}
+        mode="create"
+      />,
+    );
+
+    expect(screen.getByRole("list", { name: "Product steps" })).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Edit steps" })).not.toBeInTheDocument();
+  });
+
   it("renders the compact phone progress indicator", () => {
-    render(<EditProductStepper currentStep={3} />);
+    render(
+      <ProductWizardStepper
+        currentStep={3}
+        mode="edit"
+      />,
+    );
     const label = screen.getByText("Step 3 of 4");
     expect(label).toBeInTheDocument();
     expect(label.parentElement?.textContent).toContain("Shipping");

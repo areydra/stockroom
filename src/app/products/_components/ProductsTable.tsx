@@ -1,6 +1,5 @@
+import { getCategoryLabel } from "@/lib/product-category-label";
 import type { Category, Product } from "@/types/product.types";
-
-import { getCategoryLabel } from "../_lib/category-label";
 
 import { ProductPhoneRow } from "./ProductPhoneRow";
 import { ProductsTableHead } from "./ProductsTableHead";

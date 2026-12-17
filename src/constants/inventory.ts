@@ -8,7 +8,7 @@ export const TOAST_ERROR_MS = 8000;
 export const TOAST_SUCCESS_MS = 4000;
 export const CATEGORY_MENU_MAX_HEIGHT = 320;
 export const CATEGORY_DRAWER_LIST_MAX_HEIGHT = 250;
-export const SKU_PATTERN = /^SKU-[A-Z]{2,4}-[0-9]{4}$/;
+export const SKU_PATTERN = /^SKU-[A-Z]{3}-[0-9]{4}$/;
 
 export type SortOption = {
   value: SortValue | null;

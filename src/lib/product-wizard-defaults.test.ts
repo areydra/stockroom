@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import type { Product } from "@/types/product.types";
 
-import { productToFormDefaults, toUpdateProductRequest } from "./edit-product-defaults";
+import {
+  EMPTY_PRODUCT_FORM_VALUES,
+  productToFormDefaults,
+  toUpdateProductRequest,
+} from "./product-wizard-defaults";
 
 const PRODUCT: Product = {
   id: 1,
@@ -25,7 +29,27 @@ const PRODUCT: Product = {
   specialShippingNotes: "Handle with care.",
 };
 
-describe("edit-product-defaults", () => {
+describe("product-wizard-defaults", () => {
+  it("exposes blank defaults for a fresh form", () => {
+    expect(EMPTY_PRODUCT_FORM_VALUES).toEqual({
+      title: "",
+      brand: "",
+      category: "",
+      description: "",
+      price: "",
+      stock: "",
+      discount: "",
+      variations: [],
+      weight: "",
+      width: "",
+      height: "",
+      depth: "",
+      requiresSpecialHandling: false,
+      hazardousMaterialDisclaimer: false,
+      specialShippingNotes: "",
+    });
+  });
+
   it("maps a cached product to string form defaults", () => {
     expect(productToFormDefaults(PRODUCT)).toEqual({
       title: "Essence Mascara Lash Princess",

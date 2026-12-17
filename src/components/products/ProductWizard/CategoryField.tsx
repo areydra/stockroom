@@ -4,13 +4,12 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { Ref } from "react";
 
 import { Icon } from "@/components/Icon";
+import { CategoryErrorInline } from "@/components/products/CategoryErrorInline";
 import { FieldHint } from "@/components/ui/FieldHint";
 import { SkeletonButton } from "@/components/ui/SkeletonButton";
+import { useProductCategories } from "@/hooks/use-product-categories";
 import { cn } from "@/lib/cn";
-
-import { useProductCategories } from "../../_hooks/use-product-categories";
-import { buildCategoryOptions, getCategoryLabelForValue } from "../../_lib/category-options";
-import { CategoryErrorInline } from "../CategoryErrorInline";
+import { buildCategoryOptions, getCategoryLabelForValue } from "@/lib/product-category-options";
 
 export type CategoryFieldProps = {
   id: string;

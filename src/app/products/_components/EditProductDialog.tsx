@@ -3,17 +3,16 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { Icon } from "@/components/Icon";
+import { ProductWizardForm } from "@/components/products/ProductWizardForm";
+import { ProductWizardStepper } from "@/components/products/ProductWizardStepper";
 import { ModalDialog } from "@/components/ui/ModalDialog";
+import { useProductCategories } from "@/hooks/use-product-categories";
+import { useProductWizardCategory, useProductWizardForm } from "@/hooks/use-product-wizard-form";
 import { cn } from "@/lib/cn";
+import { getCategoryLabelForValue } from "@/lib/product-category-options";
+import { productToFormDefaults, toUpdateProductRequest } from "@/lib/product-wizard-defaults";
+import type { ProductWizardFormValues, ProductWizardStep } from "@/lib/product-wizard-schema";
 import type { Product, UpdateProductRequest } from "@/types/product.types";
-
-import { useProductCategories } from "../_hooks/use-product-categories";
-import { getCategoryLabelForValue } from "../_lib/category-options";
-
-import { EditProductForm } from "./EditProductForm";
-import { EditProductStepper } from "./EditProductStepper";
-
-import type { EditStep } from "../_lib/edit-product-schema";
 
 export type EditProductDialogProps = {
   product: Product;
@@ -22,12 +21,16 @@ export type EditProductDialogProps = {
 };
 
 export function EditProductDialog({ product, onClose, onSave }: EditProductDialogProps) {
-  const [step, setStep] = useState<EditStep>(1);
-  const [categorySlug, setCategorySlug] = useState(product.category);
+  const [step, setStep] = useState<ProductWizardStep>(1);
   const [isDesktop, setIsDesktop] = useState(false);
   const [dialogHeight, setDialogHeight] = useState<number | null>(null);
   const [closing, setClosing] = useState(false);
   const { categories } = useProductCategories();
+  const methods = useProductWizardForm({
+    mode: "edit",
+    defaultValues: productToFormDefaults(product),
+  });
+  const watchedCategory = useProductWizardCategory(methods);
   const titleId = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -125,11 +128,12 @@ export function EditProductDialog({ product, onClose, onSave }: EditProductDialo
     };
   }, []);
 
-  const categoryLabel = getCategoryLabelForValue(categorySlug, categories);
+  const categoryLabel = getCategoryLabelForValue(watchedCategory, categories);
   const dialogStyle =
     isDesktop && dialogHeight !== null ? { height: `${dialogHeight}px` } : undefined;
 
-  function handleSaveSubmit(request: UpdateProductRequest) {
+  function handleSaveSubmit(values: ProductWizardFormValues) {
+    const request = toUpdateProductRequest(values);
     requestClose(() => onSave(request));
   }
 
@@ -184,15 +188,18 @@ export function EditProductDialog({ product, onClose, onSave }: EditProductDialo
         </header>
 
         <div className="mt-4 px-4 md:px-8">
-          <EditProductStepper currentStep={step} />
+          <ProductWizardStepper
+            currentStep={step}
+            mode="edit"
+          />
         </div>
 
-        <EditProductForm
-          product={product}
+        <ProductWizardForm
+          methods={methods}
+          mode="edit"
           currentStep={step}
           categoryLabel={categoryLabel}
           onStepChange={setStep}
-          onCategoryChange={setCategorySlug}
           onCancel={() => requestClose(onClose)}
           onSubmit={handleSaveSubmit}
         />

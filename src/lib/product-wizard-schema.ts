@@ -2,7 +2,7 @@ import * as yup from "yup";
 
 import { SKU_PATTERN } from "@/constants/inventory";
 
-export type EditStep = 1 | 2 | 3 | 4;
+export type ProductWizardStep = 1 | 2 | 3 | 4;
 
 export type VariationFormRow = {
   color: string;
@@ -11,7 +11,7 @@ export type VariationFormRow = {
   extraPrice: string;
 };
 
-export type EditProductFormValues = {
+export type ProductWizardFormValues = {
   title: string;
   brand: string;
   category: string;
@@ -178,4 +178,6 @@ export const shippingSchema = yup.object({
   }),
 });
 
-export const editProductSchema = basicInfoSchema.concat(pricingStockSchema).concat(shippingSchema);
+export const productWizardSchema = basicInfoSchema
+  .concat(pricingStockSchema)
+  .concat(shippingSchema);

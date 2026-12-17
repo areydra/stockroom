@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Category } from "@/types/product.types";
 
-import { buildCategoryOptions, getCategoryLabelForValue } from "./category-options";
+import { buildCategoryOptions, getCategoryLabelForValue } from "./product-category-options";
 
 const CATEGORIES: Category[] = [
   {

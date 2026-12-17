@@ -4,23 +4,22 @@ import { Controller, useFormContext } from "react-hook-form";
 
 import { FieldInput } from "@/components/ui/FieldInput";
 import { FieldTextarea } from "@/components/ui/FieldTextarea";
+import type { ProductWizardFormValues } from "@/lib/product-wizard-schema";
 
 import { CategoryField } from "./CategoryField";
-
-import type { EditProductFormValues } from "../../_lib/edit-product-schema";
 
 export function StepBasicInfo() {
   const {
     register,
     control,
     formState: { errors },
-  } = useFormContext<EditProductFormValues>();
+  } = useFormContext<ProductWizardFormValues>();
 
   return (
-    <div className="grid gap-x-6 gap-y-2.5 md:grid-cols-2">
+    <div className="grid gap-x-6 gap-y-4 md:grid-cols-2">
       <div className="md:col-span-2">
         <FieldInput
-          id="edit-product-title"
+          id="product-wizard-title"
           label="Product title"
           hint="3–100 characters"
           error={errors.title?.message}
@@ -28,7 +27,7 @@ export function StepBasicInfo() {
         />
       </div>
       <FieldInput
-        id="edit-product-brand"
+        id="product-wizard-brand"
         label="Brand"
         error={errors.brand?.message}
         {...register("brand")}
@@ -38,7 +37,7 @@ export function StepBasicInfo() {
         name="category"
         render={({ field, fieldState }) => (
           <CategoryField
-            id="edit-product-category"
+            id="product-wizard-category"
             value={field.value}
             onChange={field.onChange}
             onBlur={field.onBlur}
@@ -49,7 +48,7 @@ export function StepBasicInfo() {
       />
       <div className="md:col-span-2">
         <FieldTextarea
-          id="edit-product-description"
+          id="product-wizard-description"
           label="Description"
           hint="Minimum 20 characters"
           error={errors.description?.message}

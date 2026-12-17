@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { getCategoryLabel, titleCaseSlug } from "./category-label";
+import { getCategoryLabel, titleCaseSlug } from "./product-category-label";
 
 const categories = [
   { slug: "beauty", name: "Beauty", url: "https://dummyjson.com/products/category/beauty" },
