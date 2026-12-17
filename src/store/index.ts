@@ -2,6 +2,7 @@ import { configureStore } from "@reduxjs/toolkit";
 
 import { productsApi } from "./api/products-api";
 import { filtersReducer } from "./filters-slice";
+import { productDraftReducer } from "./product-draft-slice";
 import { uiReducer } from "./ui-slice";
 
 export function makeStore() {
@@ -9,6 +10,7 @@ export function makeStore() {
     reducer: {
       filters: filtersReducer,
       ui: uiReducer,
+      draft: productDraftReducer,
       api: productsApi.reducer,
     },
     middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(productsApi.middleware),

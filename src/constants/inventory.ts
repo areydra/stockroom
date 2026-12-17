@@ -10,6 +10,8 @@ export const CATEGORY_MENU_MAX_HEIGHT = 320;
 export const CATEGORY_DRAWER_LIST_MAX_HEIGHT = 250;
 export const SKU_PATTERN = /^SKU-[A-Z]{3}-[0-9]{4}$/;
 export const SESSION_SKU_PREFIX = "SKU-NEW-";
+export const PRODUCT_DRAFT_STORAGE_KEY = "stockroom.product-draft.v1";
+export const PRODUCT_DRAFT_SCHEMA_VERSION = 1;
 
 export type SortOption = {
   value: SortValue | null;
