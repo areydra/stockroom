@@ -15,6 +15,7 @@ import {
   selectDraftTitle,
   selectPendingCreate,
   selectSavedDraft,
+  selectSessionLocalCreated,
 } from "./product-draft-slice";
 
 import type { PendingCreate, ProductDraft } from "./product-draft-slice";
@@ -67,10 +68,11 @@ function stateWith(patch: Partial<typeof initialProductDraftState> = {}) {
 }
 
 describe("productDraftSlice", () => {
-  it("starts with no saved draft and no pending create", () => {
+  it("starts with no saved draft, no pending create and no session-local flag", () => {
     expect(productDraftReducer(undefined, { type: "init" })).toEqual({
       savedDraft: null,
       pendingCreate: null,
+      sessionLocalCreated: false,
     });
   });
 
@@ -100,7 +102,23 @@ describe("productDraftSlice", () => {
     expect(productDraftReducer(queued, clearPendingCreate()).pendingCreate).toBeNull();
 
     const completed = productDraftReducer(queued, completeCreate());
-    expect(completed).toEqual({ savedDraft: null, pendingCreate: null });
+    expect(completed).toEqual({
+      savedDraft: null,
+      pendingCreate: null,
+      sessionLocalCreated: true,
+    });
+  });
+
+  it("marks sessionLocalCreated on completeCreate and keeps it through later local cleanup", () => {
+    const initial = productDraftReducer(undefined, { type: "init" });
+    expect(selectSessionLocalCreated({ draft: initial })).toBe(false);
+
+    const completed = productDraftReducer(initial, completeCreate());
+    expect(selectSessionLocalCreated({ draft: completed })).toBe(true);
+
+    expect(productDraftReducer(completed, clearPendingCreate()).sessionLocalCreated).toBe(true);
+    expect(productDraftReducer(completed, discardDraft()).sessionLocalCreated).toBe(true);
+    expect(productDraftReducer(completed, queueCreate(PENDING)).sessionLocalCreated).toBe(true);
   });
 
   it("exposes selectors for the draft, the pending handoff, and the trimmed title fallback", () => {

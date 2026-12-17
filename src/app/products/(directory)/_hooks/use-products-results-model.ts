@@ -5,10 +5,15 @@ import type { Dispatch, SetStateAction } from "react";
 
 import { PAGE_SIZE } from "@/constants/inventory";
 import { useProductCategories } from "@/hooks/use-product-categories";
+import type { RootState } from "@/store";
+import { productsApi } from "@/store/api/products-api";
+import { selectSessionLocalCreated } from "@/store/product-draft-slice";
+import { useAppSelector } from "@/store/typed-hooks";
 import type { Category, FiltersState, Product } from "@/types/product.types";
+import type { GetProductsArgs } from "@/types/product.types";
 
 import { getTotalPages } from "../_lib/pagination";
-import { applyClientStage, type QueryPlan } from "../_lib/query-plan";
+import { applyClientStage, toFullListPlan, type QueryPlan } from "../_lib/query-plan";
 import {
   deriveViewState,
   getPaginationModel,
@@ -17,6 +22,11 @@ import {
   type PaginationModel,
   type ResultsViewState,
 } from "../_lib/results-state";
+import {
+  isSessionLocalProduct,
+  matchesSessionSearch,
+  mergeSessionOverlayProducts,
+} from "../_lib/session-overlay";
 
 import { useActiveProductsQuery } from "./use-active-products-query";
 
@@ -35,19 +45,40 @@ export type ProductsResultsModel = {
 };
 
 const INITIAL_REPORT_KEY = "";
+const DEFAULT_PAGE_ARGS: GetProductsArgs = { limit: PAGE_SIZE, skip: 0 };
+
+function selectCachedDefaultPage(state: RootState) {
+  return productsApi.endpoints.getProducts.select(DEFAULT_PAGE_ARGS)(state).data;
+}
 
 export function useProductsResultsModel({
   plan,
   filters,
   onMeta,
 }: ProductsResultsModelInput): ProductsResultsModel {
-  const active = useActiveProductsQuery(plan);
+  const sessionLocalCreated = useAppSelector(selectSessionLocalCreated);
+  const defaultPage = useAppSelector(selectCachedDefaultPage);
+  const hasFilterOrSort =
+    filters.search.trim().length > 0 || filters.category !== null || filters.sort !== null;
+  const overlayActive = sessionLocalCreated && hasFilterOrSort;
+  const queryPlan = overlayActive ? toFullListPlan(plan) : plan;
+  const active = useActiveProductsQuery(queryPlan);
   const { categories, categorySlugs } = useProductCategories();
 
+  const sessionProducts =
+    overlayActive && defaultPage !== undefined
+      ? defaultPage.products
+          .filter(isSessionLocalProduct)
+          .filter((product) => matchesSessionSearch(product, filters.search))
+      : [];
   const pageData = active.data;
+  const mergedProducts =
+    overlayActive && pageData !== undefined
+      ? mergeSessionOverlayProducts(sessionProducts, pageData.products)
+      : pageData?.products;
   const clientStage =
-    pageData !== undefined && plan.mode === "client"
-      ? applyClientStage(pageData.products, filters)
+    mergedProducts !== undefined && queryPlan.mode === "client"
+      ? applyClientStage(mergedProducts, filters)
       : null;
   const visibleProducts: readonly Product[] =
     pageData === undefined

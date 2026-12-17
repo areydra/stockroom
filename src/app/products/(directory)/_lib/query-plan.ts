@@ -23,7 +23,7 @@ export type QueryPlan =
   | {
       endpoint: "getProducts";
       args: GetProductsArgs;
-      mode: "server";
+      mode: "server" | "client";
       clientFilter?: ClientFilter;
       clientSort?: ClientSort;
     }
@@ -103,6 +103,37 @@ export function buildQueryPlan(filters: FiltersState): QueryPlan {
   }
 
   return { endpoint: "getProducts", args: { limit: 12, skip }, mode: "server" };
+}
+
+export function toFullListPlan(plan: QueryPlan): QueryPlan {
+  if (plan.mode === "client") return plan;
+
+  if (plan.endpoint === "getProducts") {
+    const { sortBy, order } = plan.args;
+    return {
+      ...plan,
+      args: {
+        limit: 0,
+        ...(sortBy === undefined ? {} : { sortBy }),
+        ...(order === undefined ? {} : { order }),
+      },
+      mode: "client",
+    };
+  }
+
+  if (plan.endpoint === "searchProducts") {
+    return {
+      ...plan,
+      args: { q: plan.args.q, limit: 0 },
+      mode: "client",
+    };
+  }
+
+  return {
+    ...plan,
+    args: { slug: plan.args.slug, limit: 0 },
+    mode: "client",
+  };
 }
 
 export type ClientStageResult = {

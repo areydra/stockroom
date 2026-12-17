@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { FiltersState, Product, SortValue } from "@/types/product.types";
 
-import { applyClientStage, buildQueryPlan } from "./query-plan";
+import { applyClientStage, buildQueryPlan, toFullListPlan } from "./query-plan";
 
 function filters(overrides: Partial<FiltersState> = {}): FiltersState {
   return { search: "", category: null, sort: null, page: 1, ...overrides };
@@ -134,6 +134,47 @@ describe("buildQueryPlan: client cases", () => {
       clientFilter: { category: "smartphones" },
       clientSort: { field: "title", order: "asc" },
     });
+  });
+});
+
+describe("toFullListPlan", () => {
+  it("expands the server search plan to limit 0 and client slicing", () => {
+    const original = buildQueryPlan(filters({ search: "  phone  ", page: 2 }));
+
+    expect(toFullListPlan(original)).toEqual({
+      endpoint: "searchProducts",
+      args: { q: "phone", limit: 0 },
+      mode: "client",
+    });
+  });
+
+  it("expands the server category plan to limit 0 and client slicing", () => {
+    const original = buildQueryPlan(filters({ category: "smartphones", page: 3 }));
+
+    expect(toFullListPlan(original)).toEqual({
+      endpoint: "getProductsByCategory",
+      args: { slug: "smartphones", limit: 0 },
+      mode: "client",
+    });
+  });
+
+  it("expands the server sort plan, keeping sortBy and order without skip", () => {
+    const original = buildQueryPlan(filters({ sort: "price_asc", page: 4 }));
+
+    expect(toFullListPlan(original)).toEqual({
+      endpoint: "getProducts",
+      args: { limit: 0, sortBy: "price", order: "asc" },
+      mode: "client",
+    });
+    expect(toFullListPlan(original).args).not.toHaveProperty("skip");
+  });
+
+  it("returns existing client-mode plans unchanged", () => {
+    const plan = buildQueryPlan(
+      filters({ search: "phone", category: "smartphones", sort: "title_asc", page: 4 }),
+    );
+
+    expect(toFullListPlan(plan)).toEqual(plan);
   });
 });
 

@@ -14,7 +14,11 @@ describe("store shape", () => {
     expect(Object.keys(state).sort()).toEqual(["api", "draft", "filters", "ui"]);
     expect(state.filters).toEqual({ search: "", category: null, sort: null, page: 1 });
     expect(state.ui).toEqual({ viewMode: "table" });
-    expect(state.draft).toEqual({ savedDraft: null, pendingCreate: null });
+    expect(state.draft).toEqual({
+      savedDraft: null,
+      pendingCreate: null,
+      sessionLocalCreated: false,
+    });
     expect(state.api).toHaveProperty("queries");
     expect(state.api).toHaveProperty("mutations");
   });

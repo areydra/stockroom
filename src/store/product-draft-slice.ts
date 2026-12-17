@@ -21,11 +21,13 @@ export type PendingCreate = {
 export type ProductDraftState = {
   savedDraft: ProductDraft | null;
   pendingCreate: PendingCreate | null;
+  sessionLocalCreated: boolean;
 };
 
 export const initialProductDraftState: ProductDraftState = {
   savedDraft: null,
   pendingCreate: null,
+  sessionLocalCreated: false,
 };
 
 const productDraftSlice = createSlice({
@@ -52,6 +54,7 @@ const productDraftSlice = createSlice({
     completeCreate(state) {
       state.savedDraft = null;
       state.pendingCreate = null;
+      state.sessionLocalCreated = true;
     },
   },
 });
@@ -74,6 +77,9 @@ export const selectSavedDraft = (state: StateWithDraft): ProductDraft | null =>
 
 export const selectPendingCreate = (state: StateWithDraft): PendingCreate | null =>
   state.draft.pendingCreate;
+
+export const selectSessionLocalCreated = (state: StateWithDraft): boolean =>
+  state.draft.sessionLocalCreated;
 
 export const selectDraftTitle = (state: StateWithDraft): string => {
   const title = state.draft.savedDraft?.values.title.trim() ?? "";
