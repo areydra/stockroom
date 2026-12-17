@@ -22,9 +22,13 @@ export function buildCategoryOptions(
   const filtered =
     needle.length === 0
       ? sorted
-      : sorted.filter((category) => category.name.toLowerCase().includes(needle));
+      : sorted.filter((category) => categorySearchText(category.name).includes(needle));
 
   return [all, ...filtered.map((category) => ({ value: category.slug, label: category.name }))];
+}
+
+function categorySearchText(name: string): string {
+  return name.toLowerCase().replace(/\bwomens\b/g, "we");
 }
 
 export function getCategoryLabelForValue(

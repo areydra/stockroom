@@ -21,7 +21,7 @@ import { ProductsToolbar } from "./ProductsToolbar";
 
 import type { DirectoryMeta } from "../_lib/results-state";
 
-const INITIAL_META: DirectoryMeta = { total: null, categorySlugs: null };
+const INITIAL_META: DirectoryMeta = { planKey: null, total: null, categorySlugs: null };
 
 export function ProductsDirectory() {
   const [meta, setMeta] = useState<DirectoryMeta>(INITIAL_META);
@@ -29,13 +29,14 @@ export function ProductsDirectory() {
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
   const restoreFocusRef = useRef<HTMLButtonElement | null>(null);
   const { pendingProductIds, toast, updateProduct, deleteProduct } = useProductMutations();
-  const { ready } = useProductsQueryParams({
-    total: meta.total,
-    categorySlugs: meta.categorySlugs,
-  });
   const filters = useAppSelector(selectFilters);
   const viewMode = useAppSelector(selectViewMode);
   const plan = buildQueryPlan(filters);
+  const planKey = JSON.stringify(plan);
+  const { ready } = useProductsQueryParams({
+    total: meta.planKey === planKey ? meta.total : null,
+    categorySlugs: meta.categorySlugs,
+  });
 
   useEffect(
     function restoreActionFocus() {

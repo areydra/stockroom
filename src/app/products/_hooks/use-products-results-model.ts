@@ -60,14 +60,19 @@ export function useProductsResultsModel({
 
   useEffect(
     function reportDirectoryMeta() {
+      const planKey = JSON.stringify(plan);
       onMeta((previous) => {
-        if (previous.total === derivedTotal && sameSlugs(previous.categorySlugs, categorySlugs)) {
+        if (
+          previous.planKey === planKey &&
+          previous.total === derivedTotal &&
+          sameSlugs(previous.categorySlugs, categorySlugs)
+        ) {
           return previous;
         }
-        return { total: derivedTotal, categorySlugs };
+        return { planKey, total: derivedTotal, categorySlugs };
       });
     },
-    [derivedTotal, categorySlugs, onMeta],
+    [plan, derivedTotal, categorySlugs, onMeta],
   );
 
   const totalPages = derivedTotal === null ? 1 : getTotalPages(derivedTotal);

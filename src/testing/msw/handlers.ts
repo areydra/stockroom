@@ -7,19 +7,38 @@ import { PRODUCT_FIXTURES } from "../fixtures/products";
 
 export const API_ORIGIN = "https://dummyjson.com";
 
-const requestLog: string[] = [];
+export type RequestRecord = {
+  method: string;
+  pathname: string;
+  search: string;
+  body?: unknown;
+};
 
-export function recordRequest(request: Request): void {
+const requestLog: string[] = [];
+const requestRecords: RequestRecord[] = [];
+
+export function recordRequest(request: Request, body?: unknown): void {
   const url = new URL(request.url);
   requestLog.push(`${request.method} ${url.pathname}${url.search}`);
+  requestRecords.push({
+    method: request.method,
+    pathname: url.pathname,
+    search: url.search,
+    ...(body !== undefined ? { body } : {}),
+  });
 }
 
 export function getRequestLog(): readonly string[] {
   return requestLog;
 }
 
+export function getRequestRecords(): readonly RequestRecord[] {
+  return requestRecords;
+}
+
 export function resetRequestLog(): void {
   requestLog.length = 0;
+  requestRecords.length = 0;
 }
 
 function parseNumber(value: string | null, fallback: number, min: number): number {
@@ -96,11 +115,11 @@ export const handlers = [
     return HttpResponse.json(paginate(sorted, params));
   }),
   http.patch(`${API_ORIGIN}/products/:id`, async ({ request, params }) => {
-    recordRequest(request);
+    const body = (await request.json()) as Record<string, unknown>;
+    recordRequest(request, body);
     const id = Number(params.id);
     const existing = PRODUCT_FIXTURES.find((product) => product.id === id);
     if (!existing) return new HttpResponse(null, { status: 404 });
-    const body = (await request.json()) as Record<string, unknown>;
     return HttpResponse.json({ ...existing, ...body, id });
   }),
   http.delete(`${API_ORIGIN}/products/:id`, ({ request, params }) => {

@@ -43,6 +43,44 @@ describe("buildCategoryOptions", () => {
     ]);
   });
 
+  it("matches the five Womens categories when the query is we", () => {
+    const womensCategories: Category[] = [
+      {
+        slug: "womens-bags",
+        name: "Womens Bags",
+        url: "https://dummyjson.com/products/category/womens-bags",
+      },
+      {
+        slug: "womens-dresses",
+        name: "Womens Dresses",
+        url: "https://dummyjson.com/products/category/womens-dresses",
+      },
+      {
+        slug: "womens-jewellery",
+        name: "Womens Jewellery",
+        url: "https://dummyjson.com/products/category/womens-jewellery",
+      },
+      {
+        slug: "womens-shoes",
+        name: "Womens Shoes",
+        url: "https://dummyjson.com/products/category/womens-shoes",
+      },
+      {
+        slug: "womens-watches",
+        name: "Womens Watches",
+        url: "https://dummyjson.com/products/category/womens-watches",
+      },
+    ];
+    expect(buildCategoryOptions(womensCategories, "we").map((option) => option.label)).toEqual([
+      "All categories",
+      "Womens Bags",
+      "Womens Dresses",
+      "Womens Jewellery",
+      "Womens Shoes",
+      "Womens Watches",
+    ]);
+  });
+
   it("keeps only All categories when nothing matches or categories are unavailable", () => {
     expect(buildCategoryOptions(CATEGORIES, "zzz")).toEqual([
       { value: null, label: "All categories" },

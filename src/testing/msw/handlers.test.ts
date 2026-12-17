@@ -1,0 +1,84 @@
+import { afterEach, describe, expect, it } from "vitest";
+
+import { CATEGORY_FIXTURES } from "../fixtures/categories";
+import { PRODUCT_FIXTURES, PRODUCT_TOTAL } from "../fixtures/products";
+
+import { API_ORIGIN, getRequestRecords, resetRequestLog } from "./handlers";
+
+afterEach(() => {
+  resetRequestLog();
+});
+
+describe("MSW contract handlers", () => {
+  it("serves 24 categories and 194 product fixtures with raw PII fields", async () => {
+    expect(CATEGORY_FIXTURES).toHaveLength(24);
+    expect(
+      CATEGORY_FIXTURES.filter((category) => category.slug.startsWith("womens-")),
+    ).toHaveLength(5);
+    expect(PRODUCT_FIXTURES).toHaveLength(PRODUCT_TOTAL);
+    expect(JSON.stringify(PRODUCT_FIXTURES[0])).toContain("reviewerEmail");
+    expect(PRODUCT_FIXTURES[0]).toHaveProperty("meta");
+    expect(PRODUCT_FIXTURES[0]).toHaveProperty("dimensions");
+
+    const categoriesResponse = await fetch(`${API_ORIGIN}/products/categories`);
+    const categories = (await categoriesResponse.json()) as unknown[];
+    expect(categoriesResponse.status).toBe(200);
+    expect(categories).toHaveLength(24);
+
+    const pageResponse = await fetch(`${API_ORIGIN}/products?limit=12&skip=0`);
+    const page = (await pageResponse.json()) as { products: unknown[]; total: number };
+    expect(pageResponse.status).toBe(200);
+    expect(page.products).toHaveLength(12);
+    expect(page.total).toBe(194);
+  });
+
+  it("returns 200 empty products for an unknown category slug", async () => {
+    const response = await fetch(
+      `${API_ORIGIN}/products/category/not-a-real-category?limit=12&skip=0`,
+    );
+    const body = (await response.json()) as { products: unknown[]; total: number };
+
+    expect(response.status).toBe(200);
+    expect(body.products).toEqual([]);
+    expect(body.total).toBe(0);
+  });
+
+  it("records structured PATCH request bodies and returns 404 for unknown ids", async () => {
+    const patchResponse = await fetch(`${API_ORIGIN}/products/1`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: "Updated canary", price: 12.5 }),
+    });
+    expect(patchResponse.status).toBe(200);
+    expect(getRequestRecords()).toEqual([
+      {
+        method: "PATCH",
+        pathname: "/products/1",
+        search: "",
+        body: { title: "Updated canary", price: 12.5 },
+      },
+    ]);
+
+    resetRequestLog();
+    const missingPatch = await fetch(`${API_ORIGIN}/products/99999`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: "Missing" }),
+    });
+    expect(missingPatch.status).toBe(404);
+    const missingDelete = await fetch(`${API_ORIGIN}/products/99999`, { method: "DELETE" });
+    expect(missingDelete.status).toBe(404);
+  });
+
+  it("never sends sortBy or order for search and category client datasets", async () => {
+    await fetch(`${API_ORIGIN}/products/search?q=phone&limit=0`);
+    await fetch(`${API_ORIGIN}/products/category/smartphones?limit=0`);
+    const records = getRequestRecords();
+
+    expect(records).toHaveLength(2);
+    for (const record of records) {
+      expect(record.search).not.toContain("sortBy");
+      expect(record.search).not.toContain("order=");
+    }
+  });
+});

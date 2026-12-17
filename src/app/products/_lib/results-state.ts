@@ -1,4 +1,5 @@
 export type DirectoryMeta = {
+  planKey: string | null;
   total: number | null;
   categorySlugs: readonly string[] | null;
 };
