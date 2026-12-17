@@ -53,7 +53,7 @@ const CREATE_VALUES = {
   depth: "8",
 };
 
-const CREATE_IDENTITY = { id: -51, sku: "SKU-NEW-0051" };
+const CREATE_IDENTITY = { id: -51, sku: "LAP-NOV-FRE-051" };
 const PENDING_CREATE_MAX_AGE_MS = 5000;
 
 function makePendingCreate(queuedAt: number = Date.now()) {

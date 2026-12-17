@@ -37,7 +37,7 @@ const PRODUCT: Product = {
   rating: 0,
   stock: 7,
   brand: "ProbeCo",
-  sku: "SKU-NEW-0001",
+  sku: "SMA-PRO-SPE-001",
   weight: 0.5,
   dimensions: { width: 10, height: 20, depth: 30 },
   availabilityStatus: "Low Stock",
@@ -94,7 +94,7 @@ describe("productDraftSlice", () => {
     const secondPayload: PendingCreate = {
       ...PENDING,
       queuedAt: 1_700_000_100_000,
-      product: { ...PRODUCT, id: -2, sku: "SKU-NEW-0002" },
+      product: { ...PRODUCT, id: -2, sku: "SMA-PRO-SPE-002" },
     };
     const ignored = productDraftReducer(queued, queueCreate(secondPayload));
     expect(ignored.pendingCreate).toEqual(PENDING);

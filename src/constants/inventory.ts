@@ -9,7 +9,7 @@ export const TOAST_SUCCESS_MS = 4000;
 export const CATEGORY_MENU_MAX_HEIGHT = 320;
 export const CATEGORY_DRAWER_LIST_MAX_HEIGHT = 250;
 export const SKU_PATTERN = /^SKU-[A-Z]{3}-[0-9]{4}$/;
-export const SESSION_SKU_PREFIX = "SKU-NEW-";
+export const SESSION_PRODUCT_SKU_PATTERN = /^[A-Z]{3}-[A-Z]{3}-[A-Z]{3}-[0-9]{3}$/;
 export const PRODUCT_DRAFT_STORAGE_KEY = "stockroom.product-draft.v1";
 export const PRODUCT_DRAFT_SCHEMA_VERSION = 1;
 

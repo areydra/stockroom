@@ -1,7 +1,7 @@
-import { SESSION_SKU_PREFIX } from "@/constants/inventory";
 import type { Product } from "@/types/product.types";
 
 import { stockToAvailabilityStatus } from "./product-availability";
+import { buildProductSku } from "./product-sku";
 import { toProductRequest } from "./product-wizard-defaults";
 
 import type { ProductWizardFormValues } from "./product-wizard-schema";
@@ -11,18 +11,25 @@ export type SessionProductIdentity = {
   sku: string;
 };
 
+type SessionIdentityFields = Pick<ProductWizardFormValues, "title" | "brand" | "category">;
+
 let nextSessionProductSequence = 1;
 
 export function resetSessionProductSequenceForTests(): void {
   nextSessionProductSequence = 1;
 }
 
-export function allocateSessionIdentity(): SessionProductIdentity {
+export function allocateSessionIdentity(values: SessionIdentityFields): SessionProductIdentity {
   const sequence = nextSessionProductSequence;
   nextSessionProductSequence += 1;
   return {
     id: -sequence,
-    sku: `${SESSION_SKU_PREFIX}${String(sequence).padStart(4, "0")}`,
+    sku: buildProductSku({
+      category: values.category,
+      brand: values.brand,
+      title: values.title,
+      sequence,
+    }),
   };
 }
 

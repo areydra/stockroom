@@ -263,7 +263,7 @@ describe("NewProductPage", () => {
     const pending = store.getState().draft.pendingCreate;
     expect(pending?.product).toMatchObject({
       id: -1,
-      sku: "SKU-NEW-0001",
+      sku: "HOM-LUM-DES-001",
       title: "Desk lamp",
       isSessionLocal: true,
     });

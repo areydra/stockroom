@@ -18,7 +18,7 @@ function product(overrides: Partial<Product> & { id: number }): Product {
     rating: 0,
     stock: 5,
     brand: "Nova",
-    sku: "SKU-NEW-0001",
+    sku: "LAP-NOV-PRO-001",
     weight: 1,
     dimensions: { width: 1, height: 1, depth: 1 },
     availabilityStatus: "Low Stock",
@@ -50,7 +50,7 @@ describe("matchesSessionSearch", () => {
   it("matches title only, mirroring the server search endpoint", () => {
     expect(matchesSessionSearch(lamp, "Nova")).toBe(false);
     expect(matchesSessionSearch(lamp, "description")).toBe(false);
-    expect(matchesSessionSearch(lamp, "SKU-NEW-0001")).toBe(false);
+    expect(matchesSessionSearch(lamp, "LAP-NOV-PRO-001")).toBe(false);
     expect(matchesSessionSearch(lamp, "chair")).toBe(false);
   });
 });

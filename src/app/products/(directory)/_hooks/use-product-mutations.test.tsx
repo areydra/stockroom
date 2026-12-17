@@ -47,7 +47,7 @@ const SESSION_VALUES: ProductWizardFormValues = {
   depth: "8",
 };
 
-const SESSION_IDENTITY = { id: -41, sku: "SKU-NEW-0041" };
+const SESSION_IDENTITY = { id: -41, sku: "LAP-NOV-SES-041" };
 
 function makeSession(): { product: Product; request: UpdateProductRequest } {
   return {

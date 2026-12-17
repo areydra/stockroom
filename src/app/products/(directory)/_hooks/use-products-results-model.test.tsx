@@ -67,7 +67,7 @@ async function seedSessionStore(): Promise<{
     title: "Session Search Lamp",
     category: "laptops",
     price: 0.01,
-    sku: "SKU-NEW-0091",
+    sku: "LAP-ESS-SES-091",
     isSessionLocal: true,
   };
   patchProductCreate(store, sessionProduct);
@@ -128,7 +128,7 @@ describe("useProductsResultsModel", () => {
       ...toProduct(raw),
       id: -77,
       title: "Session Visible Product",
-      sku: "SKU-NEW-0077",
+      sku: "BEA-ESS-SES-077",
       isSessionLocal: true,
     };
     patchProductCreate(store, sessionProduct);

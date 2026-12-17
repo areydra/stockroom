@@ -31,24 +31,36 @@ describe("allocateSessionIdentity", () => {
     resetSessionProductSequenceForTests();
   });
 
-  it("allocates negative ids and SKU-NEW-nnnn product SKUs in order", () => {
-    expect(allocateSessionIdentity()).toEqual({ id: -1, sku: "SKU-NEW-0001" });
-    expect(allocateSessionIdentity()).toEqual({ id: -2, sku: "SKU-NEW-0002" });
-    expect(allocateSessionIdentity()).toEqual({ id: -3, sku: "SKU-NEW-0003" });
+  it("allocates negative ids and DummyJSON-style product SKUs in order", () => {
+    expect(allocateSessionIdentity(VALUES)).toEqual({
+      id: -1,
+      sku: "SMA-PRO-SPE-001",
+    });
+    expect(allocateSessionIdentity(VALUES)).toEqual({
+      id: -2,
+      sku: "SMA-PRO-SPE-002",
+    });
+    expect(allocateSessionIdentity(VALUES)).toEqual({
+      id: -3,
+      sku: "SMA-PRO-SPE-003",
+    });
   });
 
-  it("restarts at -1 after the test reset hook", () => {
-    allocateSessionIdentity();
-    allocateSessionIdentity();
+  it("restarts at -1 and suffix 001 after the test reset hook", () => {
+    allocateSessionIdentity(VALUES);
+    allocateSessionIdentity(VALUES);
     resetSessionProductSequenceForTests();
 
-    expect(allocateSessionIdentity()).toEqual({ id: -1, sku: "SKU-NEW-0001" });
+    expect(allocateSessionIdentity(VALUES)).toEqual({
+      id: -1,
+      sku: "SMA-PRO-SPE-001",
+    });
   });
 });
 
 describe("buildCreatedProduct", () => {
   it("synthesizes a session-local product from trimmed form values", () => {
-    const product = buildCreatedProduct(VALUES, { id: -1, sku: "SKU-NEW-0001" });
+    const product = buildCreatedProduct(VALUES, { id: -1, sku: "SMA-PRO-SPE-001" });
 
     expect(product).toEqual({
       id: -1,
@@ -60,7 +72,7 @@ describe("buildCreatedProduct", () => {
       stock: 7,
       discountPercentage: 0,
       rating: 0,
-      sku: "SKU-NEW-0001",
+      sku: "SMA-PRO-SPE-001",
       weight: 0.5,
       dimensions: { width: 10, height: 20, depth: 30 },
       availabilityStatus: "Low Stock",
@@ -85,7 +97,7 @@ describe("buildCreatedProduct", () => {
         hazardousMaterialDisclaimer: true,
         specialShippingNotes: "  Handle with care.  ",
       },
-      { id: -3, sku: "SKU-NEW-0003" },
+      { id: -3, sku: "SMA-PRO-SPE-003" },
     );
 
     expect(fragile.availabilityStatus).toBe("Out of Stock");
@@ -94,17 +106,17 @@ describe("buildCreatedProduct", () => {
     expect(fragile.specialShippingNotes).toBe("Handle with care.");
 
     expect(
-      buildCreatedProduct({ ...VALUES, stock: "12" }, { id: -4, sku: "SKU-NEW-0004" })
+      buildCreatedProduct({ ...VALUES, stock: "12" }, { id: -4, sku: "SMA-PRO-SPE-004" })
         .availabilityStatus,
     ).toBe("Low Stock");
     expect(
-      buildCreatedProduct({ ...VALUES, stock: "13" }, { id: -5, sku: "SKU-NEW-0005" })
+      buildCreatedProduct({ ...VALUES, stock: "13" }, { id: -5, sku: "SMA-PRO-SPE-005" })
         .availabilityStatus,
     ).toBe("In Stock");
   });
 
   it("copies variation rows instead of sharing the form rows", () => {
-    const product = buildCreatedProduct(VALUES, { id: -1, sku: "SKU-NEW-0001" });
+    const product = buildCreatedProduct(VALUES, { id: -1, sku: "SMA-PRO-SPE-001" });
 
     expect(product.variations[0]).not.toBe(VALUES.variations[0]);
     expect(product.variations[1]).not.toBe(VALUES.variations[1]);

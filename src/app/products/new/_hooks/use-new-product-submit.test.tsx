@@ -89,7 +89,7 @@ describe("useNewProductSubmit", () => {
 
   it("ignores submit while a pending create already exists", () => {
     const store = makeStore();
-    const existingProduct = buildCreatedProduct(VALID_VALUES, { id: -9, sku: "SKU-NEW-0009" });
+    const existingProduct = buildCreatedProduct(VALID_VALUES, { id: -9, sku: "HOM-LUM-DES-009" });
     store.dispatch(
       queueCreate({
         product: existingProduct,
@@ -160,7 +160,7 @@ describe("useNewProductSubmit", () => {
 
     expect(pending?.product).toMatchObject({
       id: -1,
-      sku: "SKU-NEW-0001",
+      sku: "HOM-LUM-DES-001",
       title: "Desk lamp",
       brand: "Lume",
       category: "home-decoration",
@@ -225,6 +225,6 @@ describe("useNewProductSubmit", () => {
 
     expect(nav.push).toHaveBeenCalledTimes(1);
     expect(store.getState().draft.pendingCreate?.product.id).toBe(-1);
-    expect(store.getState().draft.pendingCreate?.product.sku).toBe("SKU-NEW-0001");
+    expect(store.getState().draft.pendingCreate?.product.sku).toBe("HOM-LUM-DES-001");
   });
 });

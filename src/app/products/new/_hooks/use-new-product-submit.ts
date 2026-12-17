@@ -51,7 +51,7 @@ export function useNewProductSubmit({
     writeProductDraft(draft);
 
     const request: CreateProductRequest = toProductRequest(values);
-    const identity = allocateSessionIdentity();
+    const identity = allocateSessionIdentity(values);
     const product = buildCreatedProduct(values, identity);
 
     setHandoffPending(true);

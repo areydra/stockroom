@@ -131,7 +131,7 @@ describe("patchProductDelete", () => {
   it("handles negative session ids in update and delete patches", async () => {
     const store = makeStore();
     await seed(store);
-    const local = product({ id: -1, sku: "SKU-NEW-0001", isSessionLocal: true });
+    const local = product({ id: -1, sku: "BEA-BRD-PRO-001", isSessionLocal: true });
     const created = patchProductCreate(store, local);
     const updated = product({ ...local, title: "Renamed local", isSessionLocal: true });
     const update = patchProductUpdate(store, updated);
@@ -163,7 +163,7 @@ describe("patchProductCreate", () => {
   it("prepends the session product to the default page without dropping cached rows and increments total", async () => {
     const store = makeStore();
     await seed(store);
-    const created = product({ id: -1, sku: "SKU-NEW-0001", isSessionLocal: true });
+    const created = product({ id: -1, sku: "BEA-BRD-PRO-001", isSessionLocal: true });
 
     const patch = patchProductCreate(store, created);
 
@@ -191,7 +191,7 @@ describe("patchProductCreate", () => {
   it("is a no-op when the id is already present in the cached page", async () => {
     const store = makeStore();
     await seed(store);
-    const created = product({ id: -1, sku: "SKU-NEW-0001", isSessionLocal: true });
+    const created = product({ id: -1, sku: "BEA-BRD-PRO-001", isSessionLocal: true });
     patchProductCreate(store, created);
 
     const second = patchProductCreate(store, created);
@@ -207,7 +207,7 @@ describe("patchProductCreate", () => {
 
   it("returns a no-op undo when no default getProducts page is cached or only sorted pages exist", async () => {
     const store = makeStore();
-    const created = product({ id: -1, sku: "SKU-NEW-0001", isSessionLocal: true });
+    const created = product({ id: -1, sku: "BEA-BRD-PRO-001", isSessionLocal: true });
 
     expect(() => patchProductCreate(store, created).undo()).not.toThrow();
 
