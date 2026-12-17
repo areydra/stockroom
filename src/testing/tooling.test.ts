@@ -4,6 +4,8 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import vitestConfig from "../../vitest.config";
+
 const root = process.cwd();
 
 function readJson(relativePath: string): Record<string, unknown> {
@@ -30,6 +32,7 @@ describe("repo tooling contract", () => {
       "typecheck",
       "format:check",
       "test",
+      "test:coverage",
       "test:e2e",
       "verify:security",
       "verify",
@@ -37,12 +40,35 @@ describe("repo tooling contract", () => {
       expect(scripts[name], name).toBeTruthy();
     }
 
+    expect(scripts["test:coverage"]).toBe("vitest run --coverage");
+
     expect(scripts.verify).toContain("npm run lint");
     expect(scripts.verify).toContain("npm run typecheck");
     expect(scripts.verify).toContain("npm run format:check");
     expect(scripts.verify).toContain("npm run test");
     expect(scripts.verify).toContain("npm run build");
     expect(scripts.verify).toContain("npm run verify:security");
+  });
+
+  it("measures coverage on the validation, helper and Redux scope with 80 thresholds", () => {
+    const coverage = vitestConfig.test?.coverage;
+
+    expect(coverage).toBeDefined();
+    expect(coverage?.provider).toBe("v8");
+    expect(coverage?.reportsDirectory).toBe("coverage");
+    expect(coverage?.reporter).toEqual(["text", "text-summary", "json-summary"]);
+    expect(coverage?.include).toEqual([
+      "src/lib/**",
+      "src/store/**",
+      "src/app/products/**/_lib/**",
+    ]);
+    expect(coverage?.exclude).toEqual(["src/lib/fonts.ts", "**/*.test.{ts,tsx}"]);
+    expect(coverage?.thresholds).toEqual({
+      statements: 80,
+      branches: 80,
+      functions: 80,
+      lines: 80,
+    });
   });
 
   it("turns on the strict compiler flags", () => {
