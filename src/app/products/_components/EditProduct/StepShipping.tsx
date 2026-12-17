@@ -4,9 +4,9 @@ import { useEffect } from "react";
 
 import { useFormContext } from "react-hook-form";
 
-import { FieldCheckbox } from "../ui/FieldCheckbox";
-import { FieldInput } from "../ui/FieldInput";
-import { FieldTextarea } from "../ui/FieldTextarea";
+import { FieldCheckbox } from "@/components/ui/FieldCheckbox";
+import { FieldInput } from "@/components/ui/FieldInput";
+import { FieldTextarea } from "@/components/ui/FieldTextarea";
 
 import type { EditProductFormValues } from "../../_lib/edit-product-schema";
 

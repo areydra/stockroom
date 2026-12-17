@@ -1,9 +1,9 @@
 import type { ComponentProps } from "react";
 
+import { Icon } from "@/components/Icon";
 import { cn } from "@/lib/cn";
 
 import { FieldHint } from "./FieldHint";
-import { Icon } from "./Icon";
 
 export type FieldCheckboxProps = Omit<ComponentProps<"input">, "id" | "type"> & {
   id: string;

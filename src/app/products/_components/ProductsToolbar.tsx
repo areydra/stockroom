@@ -2,12 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { Icon } from "@/components/Icon";
+import { Button } from "@/components/ui/Button";
+
 import { CategorySelect } from "./CategorySelect";
 import { FilterDrawer } from "./FilterDrawer";
 import { SearchField } from "./SearchField";
 import { SortSelect } from "./SortSelect";
-import { Button } from "./ui/Button";
-import { Icon } from "./ui/Icon";
 import { ViewToggle } from "./ViewToggle";
 
 export function ProductsToolbar() {

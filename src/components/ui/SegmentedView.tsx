@@ -1,8 +1,7 @@
 "use client";
 
+import { Icon, type IconName } from "@/components/Icon";
 import { cn } from "@/lib/cn";
-
-import { Icon, type IconName } from "./Icon";
 
 export type SegmentedViewOption<T extends string> = {
   value: T;

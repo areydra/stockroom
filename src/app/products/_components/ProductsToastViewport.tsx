@@ -1,6 +1,6 @@
 "use client";
 
-import { Toast } from "./ui/Toast";
+import { Toast } from "@/components/ui/Toast";
 
 import type { ToastItem } from "../_hooks/use-toast-queue";
 

@@ -1,5 +1,5 @@
-import { SkeletonImage } from "./ui/SkeletonImage";
-import { SkeletonText } from "./ui/SkeletonText";
+import { SkeletonImage } from "@/components/ui/SkeletonImage";
+import { SkeletonText } from "@/components/ui/SkeletonText";
 
 export function ProductCardSkeleton() {
   return (

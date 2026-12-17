@@ -1,10 +1,9 @@
 "use client";
 
+import { Icon } from "@/components/Icon";
+import { Button } from "@/components/ui/Button";
 import { clearFilters } from "@/store/filters-slice";
 import { useAppDispatch } from "@/store/typed-hooks";
-
-import { Button } from "./ui/Button";
-import { Icon } from "./ui/Icon";
 
 export function ProductsEmptyState() {
   const dispatch = useAppDispatch();

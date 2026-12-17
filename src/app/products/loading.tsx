@@ -1,6 +1,7 @@
+import { SkeletonImage } from "@/components/ui/SkeletonImage";
+
 import { ProductsListSkeleton } from "./_components/ProductsListSkeleton";
 import { ProductsTopbar } from "./_components/ProductsTopbar";
-import { SkeletonImage } from "./_components/ui/SkeletonImage";
 
 export default function ProductsLoading() {
   return (

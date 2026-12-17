@@ -3,6 +3,8 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 
+import { Icon } from "@/components/Icon";
+import { SkeletonButton } from "@/components/ui/SkeletonButton";
 import { cn } from "@/lib/cn";
 import { setCategory } from "@/store/filters-slice";
 import { useAppDispatch, useAppSelector } from "@/store/typed-hooks";
@@ -11,8 +13,6 @@ import { useProductCategories } from "../_hooks/use-product-categories";
 import { buildCategoryOptions, getCategoryLabelForValue } from "../_lib/category-options";
 
 import { CategoryErrorInline } from "./CategoryErrorInline";
-import { Icon } from "./ui/Icon";
-import { SkeletonButton } from "./ui/SkeletonButton";
 
 export type CategorySelectProps = {
   className?: string;

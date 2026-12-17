@@ -3,13 +3,12 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 
+import { Icon } from "@/components/Icon";
 import { SORT_OPTIONS, type SortOption } from "@/constants/inventory";
 import { cn } from "@/lib/cn";
 import { setSort } from "@/store/filters-slice";
 import { useAppDispatch, useAppSelector } from "@/store/typed-hooks";
 import type { SortValue } from "@/types/product.types";
-
-import { Icon } from "./ui/Icon";
 
 export type SortSelectProps = {
   className?: string;

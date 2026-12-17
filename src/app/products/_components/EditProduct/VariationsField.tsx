@@ -2,10 +2,9 @@
 
 import { useFieldArray, useFormContext } from "react-hook-form";
 
+import { Icon } from "@/components/Icon";
+import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/cn";
-
-import { Button } from "../ui/Button";
-import { Icon } from "../ui/Icon";
 
 import type { EditProductFormValues } from "../../_lib/edit-product-schema";
 

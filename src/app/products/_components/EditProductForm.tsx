@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { yupResolver } from "@hookform/resolvers/yup";
 import { FormProvider, useForm, type Path, type Resolver } from "react-hook-form";
 
+import { Button } from "@/components/ui/Button";
 import type { Product, UpdateProductRequest } from "@/types/product.types";
 
 import { toUpdateProductRequest, productToFormDefaults } from "../_lib/edit-product-defaults";
@@ -18,7 +19,6 @@ import { StepBasicInfo } from "./EditProduct/StepBasicInfo";
 import { StepPricingStock } from "./EditProduct/StepPricingStock";
 import { StepShipping } from "./EditProduct/StepShipping";
 import { EditProductReview } from "./EditProductReview";
-import { Button } from "./ui/Button";
 
 export type EditProductFormProps = {
   product: Product;

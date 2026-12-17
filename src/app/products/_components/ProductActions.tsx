@@ -1,8 +1,7 @@
 "use client";
 
+import { Icon } from "@/components/Icon";
 import type { Product } from "@/types/product.types";
-
-import { Icon } from "./ui/Icon";
 
 export type ProductActionsProps = {
   product: Product;

@@ -1,10 +1,9 @@
 "use client";
 
+import { Icon } from "@/components/Icon";
 import { cn } from "@/lib/cn";
 
 import { useSearchInput } from "../_hooks/use-search-input";
-
-import { Icon } from "./ui/Icon";
 
 export type SearchFieldProps = {
   className?: string;

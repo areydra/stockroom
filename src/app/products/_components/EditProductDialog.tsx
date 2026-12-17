@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
+import { Icon } from "@/components/Icon";
+import { ModalDialog } from "@/components/ui/ModalDialog";
 import { cn } from "@/lib/cn";
 import type { Product, UpdateProductRequest } from "@/types/product.types";
 
@@ -10,8 +12,6 @@ import { getCategoryLabelForValue } from "../_lib/category-options";
 
 import { EditProductForm } from "./EditProductForm";
 import { EditProductStepper } from "./EditProductStepper";
-import { Icon } from "./ui/Icon";
-import { ModalDialog } from "./ui/ModalDialog";
 
 import type { EditStep } from "../_lib/edit-product-schema";
 

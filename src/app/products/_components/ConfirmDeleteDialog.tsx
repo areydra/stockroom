@@ -2,9 +2,8 @@
 
 import { useEffect, useRef } from "react";
 
+import { Button } from "@/components/ui/Button";
 import type { Product } from "@/types/product.types";
-
-import { Button } from "./ui/Button";
 
 export type ConfirmDeleteDialogProps = {
   product: Product;

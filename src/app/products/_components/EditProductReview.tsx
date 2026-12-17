@@ -1,8 +1,7 @@
 "use client";
 
+import { Button } from "@/components/ui/Button";
 import { formatPrice } from "@/lib/format-price";
-
-import { Button } from "./ui/Button";
 
 import type { EditProductFormValues, EditStep } from "../_lib/edit-product-schema";
 

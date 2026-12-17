@@ -1,6 +1,6 @@
 "use client";
 
-import { Icon } from "./ui/Icon";
+import { Icon } from "@/components/Icon";
 
 import type { EditStep } from "../_lib/edit-product-schema";
 

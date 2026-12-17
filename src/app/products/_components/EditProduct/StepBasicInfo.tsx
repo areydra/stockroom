@@ -2,8 +2,8 @@
 
 import { Controller, useFormContext } from "react-hook-form";
 
-import { FieldInput } from "../ui/FieldInput";
-import { FieldTextarea } from "../ui/FieldTextarea";
+import { FieldInput } from "@/components/ui/FieldInput";
+import { FieldTextarea } from "@/components/ui/FieldTextarea";
 
 import { CategoryField } from "./CategoryField";
 

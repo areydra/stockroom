@@ -1,7 +1,7 @@
+import { Icon } from "@/components/Icon";
 import { cn } from "@/lib/cn";
 
 import { Button } from "./Button";
-import { Icon } from "./Icon";
 
 export type ToastTone = "error" | "success";
 

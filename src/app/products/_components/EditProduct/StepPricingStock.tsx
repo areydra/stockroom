@@ -2,7 +2,7 @@
 
 import { useFormContext } from "react-hook-form";
 
-import { FieldInput } from "../ui/FieldInput";
+import { FieldInput } from "@/components/ui/FieldInput";
 
 import { VariationsField } from "./VariationsField";
 

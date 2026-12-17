@@ -1,9 +1,8 @@
 "use client";
 
+import { SegmentedView, type SegmentedViewOption } from "@/components/ui/SegmentedView";
 import { useAppDispatch, useAppSelector } from "@/store/typed-hooks";
 import { selectViewMode, setViewMode, type ViewMode } from "@/store/ui-slice";
-
-import { SegmentedView, type SegmentedViewOption } from "./ui/SegmentedView";
 
 const VIEW_OPTIONS = [
   { value: "table", label: "Table", ariaLabel: "Table view", icon: "table" },

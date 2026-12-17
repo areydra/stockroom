@@ -1,7 +1,7 @@
 "use client";
 
-import { Button } from "./ui/Button";
-import { Icon } from "./ui/Icon";
+import { Icon } from "@/components/Icon";
+import { Button } from "@/components/ui/Button";
 
 export type ProductsErrorStateProps = {
   onRetry: () => void;

@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/components/Icon";
 import { cn } from "@/lib/cn";
 import { setPage } from "@/store/filters-slice";
 import { useAppDispatch } from "@/store/typed-hooks";
@@ -10,8 +11,6 @@ import {
   getTotalPages,
   type PageWindowItem,
 } from "../_lib/pagination";
-
-import { Icon } from "./ui/Icon";
 
 export type ProductsPaginationProps = {
   page: number;

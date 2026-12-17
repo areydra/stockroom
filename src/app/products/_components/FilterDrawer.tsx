@@ -2,6 +2,9 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
+import { Icon } from "@/components/Icon";
+import { Button } from "@/components/ui/Button";
+import { SkeletonButton } from "@/components/ui/SkeletonButton";
 import { SORT_OPTIONS, type SortOption } from "@/constants/inventory";
 import { cn } from "@/lib/cn";
 import { selectFilters, setCategory, setSort } from "@/store/filters-slice";
@@ -11,9 +14,6 @@ import { useProductCategories } from "../_hooks/use-product-categories";
 import { buildCategoryOptions, getCategoryLabelForValue } from "../_lib/category-options";
 
 import { CategoryErrorInline } from "./CategoryErrorInline";
-import { Button } from "./ui/Button";
-import { Icon } from "./ui/Icon";
-import { SkeletonButton } from "./ui/SkeletonButton";
 
 export type FilterDrawerProps = {
   onClose: () => void;
