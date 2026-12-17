@@ -2,14 +2,22 @@ import { formatPrice } from "@/lib/format-price";
 import type { Product } from "@/types/product.types";
 
 import { BadgeStock } from "./BadgeStock";
+import { ProductActions } from "./ProductActions";
 import { ProductThumb } from "./ProductThumb";
 
 export type ProductTableRowProps = {
   product: Product;
   categoryLabel: string;
+  onEdit: (product: Product, trigger: HTMLButtonElement) => void;
+  onDelete: (product: Product, trigger: HTMLButtonElement) => void;
 };
 
-export function ProductTableRow({ product, categoryLabel }: ProductTableRowProps) {
+export function ProductTableRow({
+  product,
+  categoryLabel,
+  onEdit,
+  onDelete,
+}: ProductTableRowProps) {
   return (
     <tr className="h-16 border-t border-warm-200">
       <td className="px-4">
@@ -35,7 +43,15 @@ export function ProductTableRow({ product, categoryLabel }: ProductTableRowProps
       <td className="px-4">
         <BadgeStock status={product.availabilityStatus} />
       </td>
-      <td className="px-4" />
+      <td className="px-4">
+        <div className="flex justify-end">
+          <ProductActions
+            product={product}
+            onEdit={onEdit}
+            onDelete={onDelete}
+          />
+        </div>
+      </td>
     </tr>
   );
 }

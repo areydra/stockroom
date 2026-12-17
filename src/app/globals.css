@@ -72,6 +72,11 @@
   --shadow-lg: 0 24px 48px 0 rgb(22 22 26 / 0.14);
 
   --animate-drawer-in: drawer-slide-in 240ms cubic-bezier(0.2, 0, 0, 1);
+  --animate-sheet-in: sheet-slide-up 240ms cubic-bezier(0.2, 0, 0, 1);
+  --animate-sheet-out: sheet-slide-down 200ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  --animate-dialog-in: dialog-fade-in 200ms cubic-bezier(0.2, 0, 0, 1);
+
+  --animate-dialog-out: dialog-fade-out 160ms cubic-bezier(0.4, 0, 1, 1) forwards;
   --animate-drawer-out: drawer-slide-out 200ms cubic-bezier(0.4, 0, 1, 1) forwards;
   --animate-drawer-backdrop-in: drawer-backdrop-in 240ms ease-out;
   --animate-drawer-backdrop-out: drawer-backdrop-out 200ms ease-in forwards;
@@ -104,6 +109,42 @@
   }
 
   @keyframes drawer-backdrop-out {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
+  }
+
+  @keyframes sheet-slide-up {
+    from {
+      transform: translateY(100%);
+    }
+    to {
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes sheet-slide-down {
+    from {
+      transform: translateY(0);
+    }
+    to {
+      transform: translateY(100%);
+    }
+  }
+
+  @keyframes dialog-fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes dialog-fade-out {
     from {
       opacity: 1;
     }
@@ -158,6 +199,14 @@ dialog[data-drawer-state="closing"]::backdrop {
   animation: drawer-backdrop-out 200ms ease-in forwards;
 }
 
+dialog[data-dialog-state="open"]::backdrop {
+  animation: drawer-backdrop-in 240ms ease-out;
+}
+
+dialog[data-dialog-state="closing"]::backdrop {
+  animation: drawer-backdrop-out 200ms ease-in forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -169,6 +218,10 @@ dialog[data-drawer-state="closing"]::backdrop {
   }
 
   dialog[data-drawer-state]::backdrop {
+    animation: none !important;
+  }
+
+  dialog[data-dialog-state]::backdrop {
     animation: none !important;
   }
 }

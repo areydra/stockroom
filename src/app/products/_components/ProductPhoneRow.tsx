@@ -2,18 +2,26 @@ import { formatPrice } from "@/lib/format-price";
 import type { Product } from "@/types/product.types";
 
 import { BadgeStock } from "./BadgeStock";
+import { ProductActions } from "./ProductActions";
 import { ProductThumb } from "./ProductThumb";
 
 export type ProductPhoneRowProps = {
   product: Product;
   categoryLabel: string;
+  onEdit: (product: Product, trigger: HTMLButtonElement) => void;
+  onDelete: (product: Product, trigger: HTMLButtonElement) => void;
 };
 
-export function ProductPhoneRow({ product, categoryLabel }: ProductPhoneRowProps) {
+export function ProductPhoneRow({
+  product,
+  categoryLabel,
+  onEdit,
+  onDelete,
+}: ProductPhoneRowProps) {
   const meta = `${categoryLabel} · ${product.sku}`;
 
   return (
-    <li className="flex h-24 items-center gap-3 rounded-16 bg-white p-3 shadow-sm">
+    <li className="relative flex h-24 items-center gap-3 rounded-16 bg-white p-3 shadow-sm">
       <ProductThumb
         variant="phone"
         title={product.title}
@@ -26,9 +34,18 @@ export function ProductPhoneRow({ product, categoryLabel }: ProductPhoneRowProps
           {formatPrice(product.price)}
         </p>
       </div>
-      <div className="flex w-22 shrink-0 flex-col items-end gap-1">
+      <div
+        aria-hidden="true"
+        className="w-22 shrink-0"
+      />
+      <div className="absolute top-1.5 right-3 flex w-22 flex-col items-end gap-1">
         <BadgeStock status={product.availabilityStatus} />
         <span className="text-caption text-ink-500">{product.stock} in stock</span>
+        <ProductActions
+          product={product}
+          onEdit={onEdit}
+          onDelete={onDelete}
+        />
       </div>
     </li>
   );

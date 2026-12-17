@@ -37,7 +37,7 @@ export function FieldSelect({
           aria-describedby={fieldDescribedBy(id, hint, error)}
           className={cn(
             "h-11 w-full appearance-none rounded-12 border bg-white px-3 pr-9 text-small text-ink-950 focus-visible:ring-2 focus-visible:ring-coral-500 focus-visible:outline-none",
-            error ? "border-red-500" : "border-warm-300",
+            error ? "border-red-500" : "border-warm-200",
             className,
           )}
           {...props}

@@ -3,7 +3,7 @@
 import type { Dispatch, SetStateAction } from "react";
 
 import type { ViewMode } from "@/store/ui-slice";
-import type { FiltersState } from "@/types/product.types";
+import type { FiltersState, Product } from "@/types/product.types";
 
 import { useProductsResultsModel } from "../_hooks/use-products-results-model";
 
@@ -22,9 +22,18 @@ export type ProductsResultsProps = {
   filters: FiltersState;
   viewMode: ViewMode;
   onMeta: Dispatch<SetStateAction<DirectoryMeta>>;
+  onEditProduct: (product: Product, trigger: HTMLButtonElement) => void;
+  onDeleteProduct: (product: Product, trigger: HTMLButtonElement) => void;
 };
 
-export function ProductsResults({ plan, filters, viewMode, onMeta }: ProductsResultsProps) {
+export function ProductsResults({
+  plan,
+  filters,
+  viewMode,
+  onMeta,
+  onEditProduct,
+  onDeleteProduct,
+}: ProductsResultsProps) {
   const { state, visibleProducts, categories, pagination, retry } = useProductsResultsModel({
     plan,
     filters,
@@ -43,11 +52,15 @@ export function ProductsResults({ plan, filters, viewMode, onMeta }: ProductsRes
         <ProductsCardGrid
           products={visibleProducts}
           categories={categories}
+          onEditProduct={onEditProduct}
+          onDeleteProduct={onDeleteProduct}
         />
       ) : (
         <ProductsTable
           products={visibleProducts}
           categories={categories}
+          onEditProduct={onEditProduct}
+          onDeleteProduct={onDeleteProduct}
         />
       )}
       <ProductsPagination

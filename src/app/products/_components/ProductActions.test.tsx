@@ -1,0 +1,52 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+import type { Product } from "@/types/product.types";
+
+import { ProductActions } from "./ProductActions";
+
+const PRODUCT: Product = {
+  id: 1,
+  title: "Essence Mascara Lash Princess",
+  description: "Description",
+  category: "beauty",
+  price: 9.99,
+  discountPercentage: 0,
+  rating: 4.5,
+  stock: 10,
+  brand: "Essence",
+  sku: "BEA-ESS-ESS-001",
+  weight: 1,
+  dimensions: { width: 1, height: 1, depth: 1 },
+  availabilityStatus: "In Stock",
+  thumbnail: "",
+  variations: [],
+  requiresSpecialHandling: false,
+};
+
+describe("ProductActions", () => {
+  it("renders named pencil and trash buttons and passes the product and trigger", () => {
+    const onEdit = vi.fn();
+    const onDelete = vi.fn();
+    render(
+      <ProductActions
+        product={PRODUCT}
+        onEdit={onEdit}
+        onDelete={onDelete}
+      />,
+    );
+
+    const edit = screen.getByRole("button", { name: "Edit Essence Mascara Lash Princess" });
+    const remove = screen.getByRole("button", {
+      name: "Delete Essence Mascara Lash Princess",
+    });
+    expect(edit).toHaveAttribute("type", "button");
+    expect(remove).toHaveAttribute("type", "button");
+
+    fireEvent.click(edit);
+    expect(onEdit).toHaveBeenCalledWith(PRODUCT, edit);
+
+    fireEvent.click(remove);
+    expect(onDelete).toHaveBeenCalledWith(PRODUCT, remove);
+  });
+});

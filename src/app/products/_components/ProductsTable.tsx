@@ -9,9 +9,16 @@ import { ProductTableRow } from "./ProductTableRow";
 export type ProductsTableProps = {
   products: readonly Product[];
   categories: readonly Category[] | undefined;
+  onEditProduct: (product: Product, trigger: HTMLButtonElement) => void;
+  onDeleteProduct: (product: Product, trigger: HTMLButtonElement) => void;
 };
 
-export function ProductsTable({ products, categories }: ProductsTableProps) {
+export function ProductsTable({
+  products,
+  categories,
+  onEditProduct,
+  onDeleteProduct,
+}: ProductsTableProps) {
   return (
     <>
       <div className="hidden overflow-hidden rounded-16 bg-white shadow-sm md:block">
@@ -31,6 +38,8 @@ export function ProductsTable({ products, categories }: ProductsTableProps) {
                 key={product.id}
                 product={product}
                 categoryLabel={getCategoryLabel(product.category, categories)}
+                onEdit={onEditProduct}
+                onDelete={onDeleteProduct}
               />
             ))}
           </tbody>
@@ -46,6 +55,8 @@ export function ProductsTable({ products, categories }: ProductsTableProps) {
             key={product.id}
             product={product}
             categoryLabel={getCategoryLabel(product.category, categories)}
+            onEdit={onEditProduct}
+            onDelete={onDeleteProduct}
           />
         ))}
       </ul>

@@ -7,9 +7,16 @@ import { ProductCard } from "./ProductCard";
 export type ProductsCardGridProps = {
   products: readonly Product[];
   categories: readonly Category[] | undefined;
+  onEditProduct: (product: Product, trigger: HTMLButtonElement) => void;
+  onDeleteProduct: (product: Product, trigger: HTMLButtonElement) => void;
 };
 
-export function ProductsCardGrid({ products, categories }: ProductsCardGridProps) {
+export function ProductsCardGrid({
+  products,
+  categories,
+  onEditProduct,
+  onDeleteProduct,
+}: ProductsCardGridProps) {
   return (
     <ul
       aria-label="Products"
@@ -20,6 +27,8 @@ export function ProductsCardGrid({ products, categories }: ProductsCardGridProps
           key={product.id}
           product={product}
           categoryLabel={getCategoryLabel(product.category, categories)}
+          onEdit={onEditProduct}
+          onDelete={onDeleteProduct}
         />
       ))}
     </ul>

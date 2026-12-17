@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 
 import { cn } from "@/lib/cn";
 
@@ -11,6 +11,9 @@ export type ModalDialogProps = {
   children: ReactNode;
   className?: string;
   contentClassName?: string;
+  style?: CSSProperties;
+  dialogState?: "open" | "closing";
+  onAnimationEnd?: () => void;
 };
 
 export function ModalDialog({
@@ -20,6 +23,9 @@ export function ModalDialog({
   children,
   className,
   contentClassName,
+  style,
+  dialogState,
+  onAnimationEnd,
 }: ModalDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
 
@@ -47,22 +53,37 @@ export function ModalDialog({
       const handleClose = () => {
         if (open) onClose();
       };
+      const handleKeyDown = (event: KeyboardEvent) => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          onClose();
+        }
+      };
+      function handleAnimationEnd() {
+        onAnimationEnd?.();
+      }
       dialog.addEventListener("cancel", handleCancel);
       dialog.addEventListener("close", handleClose);
+      dialog.addEventListener("keydown", handleKeyDown);
+      dialog.addEventListener("animationend", handleAnimationEnd);
       return () => {
         dialog.removeEventListener("cancel", handleCancel);
         dialog.removeEventListener("close", handleClose);
+        dialog.removeEventListener("keydown", handleKeyDown);
+        dialog.removeEventListener("animationend", handleAnimationEnd);
       };
     },
-    [open, onClose],
+    [open, onClose, onAnimationEnd],
   );
 
   return (
     <dialog
       ref={dialogRef}
       aria-labelledby={labelledBy}
+      data-dialog-state={dialogState}
+      style={style}
       className={cn(
-        "fixed inset-y-0 right-0 left-auto m-0 h-full w-full max-w-full border-0 bg-white p-0 text-ink-950 shadow-lg backdrop:bg-ink-950/40",
+        "fixed inset-x-0 top-auto bottom-0 m-0 flex max-h-[100dvh] w-full max-w-full flex-col overflow-hidden rounded-t-24 border-0 bg-white p-0 text-ink-950 shadow-lg backdrop:bg-ink-950/40",
         "md:inset-0 md:m-auto md:h-auto md:max-h-[90vh] md:w-[min(1024px,calc(100vw-48px))] md:rounded-24",
         className,
       )}

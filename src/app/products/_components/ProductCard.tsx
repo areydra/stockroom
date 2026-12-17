@@ -2,21 +2,33 @@ import { formatPrice } from "@/lib/format-price";
 import type { Product } from "@/types/product.types";
 
 import { BadgeStock } from "./BadgeStock";
+import { ProductActions } from "./ProductActions";
 import { ProductThumb } from "./ProductThumb";
 
 export type ProductCardProps = {
   product: Product;
   categoryLabel: string;
+  onEdit: (product: Product, trigger: HTMLButtonElement) => void;
+  onDelete: (product: Product, trigger: HTMLButtonElement) => void;
 };
 
-export function ProductCard({ product, categoryLabel }: ProductCardProps) {
+export function ProductCard({ product, categoryLabel, onEdit, onDelete }: ProductCardProps) {
   return (
     <li className="flex min-h-[234px] flex-col rounded-16 bg-white p-4 shadow-sm">
-      <ProductThumb
-        variant="card"
-        title={product.title}
-        thumbnail={product.thumbnail}
-      />
+      <div className="relative">
+        <ProductThumb
+          variant="card"
+          title={product.title}
+          thumbnail={product.thumbnail}
+        />
+        <div className="absolute top-2 right-2 flex h-11 overflow-hidden rounded-pill bg-white shadow-sm">
+          <ProductActions
+            product={product}
+            onEdit={onEdit}
+            onDelete={onDelete}
+          />
+        </div>
+      </div>
       <p className="mt-3 truncate text-small font-semibold text-ink-950">{product.title}</p>
       <p className="truncate text-caption font-medium text-ink-400">{categoryLabel}</p>
       <div className="mt-auto flex items-center justify-between gap-2 pt-3">
