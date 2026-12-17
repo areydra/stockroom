@@ -116,7 +116,7 @@ export function SortSelect({ className }: SortSelectProps) {
       </button>
 
       {open ? (
-        <ul
+        <div
           id={listboxId}
           role="listbox"
           aria-label="Sort by"
@@ -125,31 +125,30 @@ export function SortSelect({ className }: SortSelectProps) {
           {SORT_OPTIONS.map((option: SortOption, index) => {
             const selected = option.value === sort;
             return (
-              <li key={option.value ?? "default"}>
-                <button
-                  type="button"
-                  role="option"
-                  aria-selected={selected}
-                  onClick={() => choose(option.value)}
-                  onMouseEnter={() => setActiveIndex(index)}
-                  className={cn(
-                    "flex min-h-[34px] w-full cursor-pointer items-center justify-between gap-2 rounded-pill px-3 text-left text-small text-ink-950",
-                    index === activeIndex && "bg-warm-50",
-                    selected && "bg-warm-50 font-semibold shadow-sm",
-                  )}
-                >
-                  <span className="truncate">{option.label}</span>
-                  {selected ? (
-                    <Icon
-                      name="check"
-                      className="size-4 shrink-0 text-coral-600"
-                    />
-                  ) : null}
-                </button>
-              </li>
+              <button
+                key={option.value ?? "default"}
+                type="button"
+                role="option"
+                aria-selected={selected}
+                onClick={() => choose(option.value)}
+                onMouseEnter={() => setActiveIndex(index)}
+                className={cn(
+                  "flex min-h-[34px] w-full cursor-pointer items-center justify-between gap-2 rounded-pill px-3 text-left text-small text-ink-950",
+                  index === activeIndex && "bg-warm-50",
+                  selected && "bg-warm-50 font-semibold shadow-sm",
+                )}
+              >
+                <span className="truncate">{option.label}</span>
+                {selected ? (
+                  <Icon
+                    name="check"
+                    className="size-4 shrink-0 text-coral-600"
+                  />
+                ) : null}
+              </button>
             );
           })}
-        </ul>
+        </div>
       ) : null}
     </div>
   );

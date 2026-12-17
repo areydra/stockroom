@@ -211,7 +211,7 @@ export function CategorySelect({ className }: CategorySelectProps) {
                 <CategoryErrorInline onRetry={retry} />
               </div>
             ) : (
-              <ul
+              <div
                 id={listboxId}
                 role="listbox"
                 aria-label="Categories"
@@ -220,31 +220,30 @@ export function CategorySelect({ className }: CategorySelectProps) {
                 {options.map((option, index) => {
                   const selected = option.value === category;
                   return (
-                    <li key={option.value ?? "all"}>
-                      <button
-                        type="button"
-                        role="option"
-                        aria-selected={selected}
-                        onClick={() => choose(option.value)}
-                        onMouseEnter={() => setActiveIndex(index)}
-                        className={cn(
-                          "flex min-h-[34px] w-full cursor-pointer items-center justify-between gap-2 rounded-pill px-3 text-left text-small text-ink-950",
-                          index === activeIndex && "bg-warm-50",
-                          selected && "bg-warm-50 font-semibold shadow-sm",
-                        )}
-                      >
-                        <span className="truncate">{option.label}</span>
-                        {selected ? (
-                          <Icon
-                            name="check"
-                            className="size-4 shrink-0 text-coral-600"
-                          />
-                        ) : null}
-                      </button>
-                    </li>
+                    <button
+                      key={option.value ?? "all"}
+                      type="button"
+                      role="option"
+                      aria-selected={selected}
+                      onClick={() => choose(option.value)}
+                      onMouseEnter={() => setActiveIndex(index)}
+                      className={cn(
+                        "flex min-h-[34px] w-full cursor-pointer items-center justify-between gap-2 rounded-pill px-3 text-left text-small text-ink-950",
+                        index === activeIndex && "bg-warm-50",
+                        selected && "bg-warm-50 font-semibold shadow-sm",
+                      )}
+                    >
+                      <span className="truncate">{option.label}</span>
+                      {selected ? (
+                        <Icon
+                          name="check"
+                          className="size-4 shrink-0 text-coral-600"
+                        />
+                      ) : null}
+                    </button>
                   );
                 })}
-              </ul>
+              </div>
             )}
           </div>
         </div>

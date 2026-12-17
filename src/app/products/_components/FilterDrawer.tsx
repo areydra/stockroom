@@ -245,7 +245,7 @@ export function FilterDrawer({ onClose }: FilterDrawerProps) {
                   />
                 ) : (
                   <div className="max-h-[250px] [scrollbar-width:thin] overflow-y-auto rounded-12 bg-warm-50 p-1 [&::-webkit-scrollbar]:w-[3px] [&::-webkit-scrollbar-thumb]:rounded-pill [&::-webkit-scrollbar-thumb]:bg-warm-300 [&::-webkit-scrollbar-track]:bg-transparent">
-                    <ul
+                    <div
                       id={categoryListId}
                       role="listbox"
                       aria-label="Categories"
@@ -254,29 +254,28 @@ export function FilterDrawer({ onClose }: FilterDrawerProps) {
                       {categoryOptions.map((option) => {
                         const selected = option.value === pendingCategory;
                         return (
-                          <li key={option.value ?? "all"}>
-                            <button
-                              type="button"
-                              role="option"
-                              aria-selected={selected}
-                              onClick={() => setPendingCategory(option.value)}
-                              className={cn(
-                                "flex h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-8 px-3 text-left text-small font-medium text-ink-500",
-                                selected && "bg-white font-semibold text-ink-950",
-                              )}
-                            >
-                              <span className="truncate">{option.label}</span>
-                              {selected ? (
-                                <Icon
-                                  name="check"
-                                  className="size-3.5 shrink-0 text-coral-600"
-                                />
-                              ) : null}
-                            </button>
-                          </li>
+                          <button
+                            key={option.value ?? "all"}
+                            type="button"
+                            role="option"
+                            aria-selected={selected}
+                            onClick={() => setPendingCategory(option.value)}
+                            className={cn(
+                              "flex h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-8 px-3 text-left text-small font-medium text-ink-500",
+                              selected && "bg-white font-semibold text-ink-950",
+                            )}
+                          >
+                            <span className="truncate">{option.label}</span>
+                            {selected ? (
+                              <Icon
+                                name="check"
+                                className="size-3.5 shrink-0 text-coral-600"
+                              />
+                            ) : null}
+                          </button>
                         );
                       })}
-                    </ul>
+                    </div>
                   </div>
                 )}
               </div>
@@ -310,7 +309,7 @@ export function FilterDrawer({ onClose }: FilterDrawerProps) {
                 className="mt-3"
               >
                 <div className="rounded-12 bg-warm-50 p-1">
-                  <ul
+                  <div
                     role="listbox"
                     aria-label="Sort by"
                     className="flex flex-col"
@@ -318,29 +317,28 @@ export function FilterDrawer({ onClose }: FilterDrawerProps) {
                     {SORT_OPTIONS.map((option: SortOption) => {
                       const selected = option.value === pendingSort;
                       return (
-                        <li key={option.value ?? "default"}>
-                          <button
-                            type="button"
-                            role="option"
-                            aria-selected={selected}
-                            onClick={() => setPendingSort(option.value)}
-                            className={cn(
-                              "flex h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-8 px-3 text-left text-small font-medium text-ink-500",
-                              selected && "bg-white font-semibold text-ink-950",
-                            )}
-                          >
-                            <span className="truncate">{option.label}</span>
-                            {selected ? (
-                              <Icon
-                                name="check"
-                                className="size-3.5 shrink-0 text-coral-600"
-                              />
-                            ) : null}
-                          </button>
-                        </li>
+                        <button
+                          key={option.value ?? "default"}
+                          type="button"
+                          role="option"
+                          aria-selected={selected}
+                          onClick={() => setPendingSort(option.value)}
+                          className={cn(
+                            "flex h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-8 px-3 text-left text-small font-medium text-ink-500",
+                            selected && "bg-white font-semibold text-ink-950",
+                          )}
+                        >
+                          <span className="truncate">{option.label}</span>
+                          {selected ? (
+                            <Icon
+                              name="check"
+                              className="size-3.5 shrink-0 text-coral-600"
+                            />
+                          ) : null}
+                        </button>
                       );
                     })}
-                  </ul>
+                  </div>
                 </div>
               </div>
             ) : null}
