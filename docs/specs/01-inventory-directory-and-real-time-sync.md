@@ -188,45 +188,45 @@ attempt.
 sequenceDiagram
   autonumber
   actor Ops as Operator
-  participant UI as Browser UI
-  participant Filters as Redux filters slice
-  participant URL as Next router and URL mirror
-  participant RTK as RTK Query cache in Redux
-  participant API as DummyJSON API
+  participant UI as ProductsDirectory and toolbar · React client
+  participant Filters as Filters store · Redux Toolkit filters slice
+  participant URL as URL mirror · Next.js App Router router
+  participant Cache as Product cache · RTK Query in Redux
+  participant API as DummyJSON REST API
 
   Ops->>UI: Open /products
-  UI->>Filters: hydrateFromUrl(parseAndSanitise(URL))
+  UI->>Filters: Load sanitised URL filters via hydrateFromUrl
   alt Canonical URL differs
-    UI->>URL: router.replace canonical URL with page=1
+    UI->>URL: Replace page address with router.replace to /products?page=1
   end
-  UI-->>Ops: Static Topbar and toolbar with twelve-item list skeleton
-  Filters->>RTK: Query args from Redux filters for categories and list
-  RTK->>API: GET /products/categories
+  UI-->>Ops: Render static ProductsTopbar and toolbar with 12-row ProductsListSkeleton
+  Filters->>Cache: Build query args with buildQueryPlan(filters) for categories and list
+  Cache->>API: GET /products/categories
   alt Categories success
-    API-->>RTK: 24 category rows
-    RTK-->>UI: Cached categories
+    API-->>Cache: Return 24 categories
+    Cache-->>UI: Use cached categories
   else Categories failure
-    API--xRTK: network or HTTP error
-    UI-->>Ops: Inline category error with Retry while list keeps working
+    API--xCache: Network or HTTP error
+    UI-->>Ops: Show inline Couldn't load categories with Retry while list keeps working
   end
-  RTK->>API: GET list endpoint and args from query plan
-  RTK-->>Ops: Twelve skeleton rows or cards while fetching
+  Cache->>API: GET list endpoint with query plan args
+  Cache-->>Ops: Show twelve skeleton rows or cards while fetching
   alt List success with items
-    API-->>RTK: products total skip limit
-    RTK-->>UI: Cached list data
-    UI-->>Ops: Table or cards and pagination
+    API-->>Cache: Return products, total, skip, limit
+    Cache-->>UI: Use cached list data and render rows
+    UI-->>Ops: Show table or cards with range and pagination
     opt Requested page exceeds totalPages
-      UI->>Filters: dispatch clampPage(maxPage)
-      Filters->>URL: router.replace mirrored clamped page
-      Filters->>RTK: New page arg from Redux
+      UI->>Filters: Dispatch clampPage(maxPage)
+      Filters->>URL: Replace mirrored page with router.replace
+      Filters->>Cache: Re-key query args with clamped page
     end
   else List success with zero items
-    API-->>RTK: empty products total 0
-    UI-->>Ops: Empty state with Clear filters and disabled pagination
+    API-->>Cache: Return products [] and total 0
+    UI-->>Ops: Show ProductsEmptyState with Clear filters and disabled pagination
   else List request fails
-    API--xRTK: network or HTTP error
-    RTK-->>UI: Query error state
-    UI-->>Ops: List error panel with Retry and URL mirror unchanged
+    API--xCache: Network or HTTP error
+    Cache-->>UI: Return query error state
+    UI-->>Ops: Show ProductsErrorState with Retry and unchanged URL mirror
   end
 ```
 
@@ -267,44 +267,44 @@ sequenceDiagram
 sequenceDiagram
   autonumber
   actor Ops as Operator
-  participant Input as Search field
-  participant Filters as Redux filters slice
-  participant URL as Next router and URL mirror
-  participant RTK as RTK Query cache in Redux
-  participant API as DummyJSON API
+  participant Input as SearchField · use-search-input 300 ms debounce
+  participant Filters as Filters store · Redux Toolkit filters slice
+  participant URL as URL mirror · Next.js App Router router
+  participant Cache as Product cache · RTK Query in Redux
+  participant API as DummyJSON REST API
 
   Ops->>Input: Type phone
-  Input-->>Ops: Show typed text immediately
+  Input-->>Ops: Show typed draft text immediately
   loop Each keystroke
     Input->>Input: Reset 300 ms debounce timer
   end
   Input->>Input: Timer fires after 300 ms of inactivity
   alt Trimmed value equals Redux filters.search
-    Input->>Input: No dispatch, no URL write and no request
+    Input->>Input: Send no dispatch, no URL write and no request
   else Trimmed value differs
-    Input->>Filters: dispatch setSearch(trimmed), page becomes 1
-    Filters->>URL: router.push canonical URL with search and page=1 scroll false
-    Filters->>RTK: New query args from Redux filters
-    RTK-->>Ops: Twelve skeleton rows or cards
-    alt search only with default sort and no category
-      RTK->>API: GET /products/search q phone limit 12 skip 0
-    else search combined with category or sort
-      RTK->>API: GET /products/search q phone limit 0
+    Input->>Filters: Dispatch setSearch("phone") and reset page to 1
+    Filters->>URL: Push canonical URL with router.push and scroll false
+    Filters->>Cache: Build query args via buildQueryPlan(filters)
+    Cache-->>Ops: Show twelve skeleton rows or cards
+    alt Search only with default sort and no category
+      Cache->>API: GET /products/search?q=phone&limit=12&skip=0
+    else Search combined with category or sort
+      Cache->>API: GET /products/search?q=phone&limit=0
     end
     alt Request succeeds with items
-      API-->>RTK: products total
-      RTK-->>Ops: Render filtered sorted paginated results
+      API-->>Cache: Return products and total
+      Cache-->>Ops: Render filtered, sorted and paginated results
     else Request succeeds with zero items
-      API-->>RTK: products empty total 0
-      RTK-->>Ops: Empty state with Clear filters and disabled pagination
+      API-->>Cache: Return products [] and total 0
+      Cache-->>Ops: Show ProductsEmptyState with Clear filters and disabled pagination
     else Request fails
-      API--xRTK: network or HTTP error
-      RTK-->>Ops: List error panel with Retry
+      API--xCache: Network or HTTP error
+      Cache-->>Ops: Show ProductsErrorState with Retry
     end
   end
-  opt Operator clicks clear glyph
-    Input->>Filters: dispatch setSearch("") page becomes 1
-    Filters->>URL: router.push canonical URL without search and page=1
+  opt Operator clicks Clear search glyph
+    Input->>Filters: Dispatch setSearch("") and reset page to 1
+    Filters->>URL: Push canonical URL without search via router.push
   end
 ```
 
@@ -352,47 +352,47 @@ sequenceDiagram
 sequenceDiagram
   autonumber
   actor Ops as Operator
-  participant UI as Toolbar or Filter drawer
-  participant Filters as Redux filters slice
-  participant URL as Next router and URL mirror
-  participant RTK as RTK Query cache in Redux
-  participant API as DummyJSON API
+  participant UI as CategorySelect or FilterDrawer · React
+  participant Filters as Filters store · Redux Toolkit filters slice
+  participant URL as URL mirror · Next.js App Router router
+  participant Cache as Product cache · RTK Query in Redux
+  participant API as DummyJSON REST API
 
-  alt Phone under 768 px
-    Ops->>UI: Tap Filters and stage category or sort
-    UI-->>Ops: Pending values only no dispatch no request no URL change
+  alt Phone below 768 px
+    Ops->>UI: Tap Filters and stage category or sort in FilterDrawer
+    UI-->>Ops: Keep pending values only with no dispatch, request or URL change
     Ops->>UI: Tap Apply
   else Tablet or desktop
-    Ops->>UI: Choose an option in the Category select
+    Ops->>UI: Choose an option in CategorySelect
   end
-  UI->>UI: Compare with current Redux filters
+  UI->>UI: Compare staged or chosen values with current Redux filters
   alt Nothing changed
-    UI-->>Ops: Close menu or drawer without dispatch or navigation
+    UI-->>Ops: Close menu or FilterDrawer without dispatch or navigation
   else Category changed
-    UI->>Filters: dispatch setCategory(slug) page becomes 1
-    Filters->>URL: router.push canonical URL with page=1
+    UI->>Filters: Dispatch setCategory(slug) and reset page to 1
+    Filters->>URL: Push canonical URL with router.push and page=1
   else Only sort changed
-    UI->>Filters: dispatch setSort(value) keeping current page
-    Filters->>URL: router.push canonical URL keeping current page
+    UI->>Filters: Dispatch setSort(value) and keep current page
+    Filters->>URL: Push canonical URL with router.push keeping current page
   end
-  Filters->>RTK: New query args for category search sort page
-  RTK-->>Ops: Twelve skeleton rows or cards
+  Filters->>Cache: Re-key query args via buildQueryPlan(filters)
+  Cache-->>Ops: Show twelve skeleton rows or cards
   alt Category only
-    RTK->>API: GET /products/category/{slug} limit 12 skip N
+    Cache->>API: GET /products/category/{slug}?limit=12&skip=N
   else Category with sort
-    RTK->>API: GET /products/category/{slug} limit 0
+    Cache->>API: GET /products/category/{slug}?limit=0
   else Category with search
-    RTK->>API: GET /products/search q limit 0
+    Cache->>API: GET /products/search?q=term&limit=0
   end
   alt Request succeeds with items
-    API-->>RTK: products total
-    RTK-->>Ops: Render results and pagination
+    API-->>Cache: Return products and total
+    Cache-->>Ops: Render results and pagination
   else Request succeeds with zero items
-    API-->>RTK: products empty total 0
-    RTK-->>Ops: Empty state with Clear filters
+    API-->>Cache: Return products [] and total 0
+    Cache-->>Ops: Show ProductsEmptyState with Clear filters
   else Request fails
-    API--xRTK: network or HTTP error
-    RTK-->>Ops: List error panel with Retry
+    API--xCache: Network or HTTP error
+    Cache-->>Ops: Show ProductsErrorState with Retry
   end
 ```
 
@@ -424,38 +424,38 @@ sequenceDiagram
 sequenceDiagram
   autonumber
   actor Ops as Operator
-  participant UI as Sort select or phone drawer
-  participant Filters as Redux filters slice
-  participant URL as Next router and URL mirror
-  participant RTK as RTK Query cache in Redux
-  participant API as DummyJSON API
+  participant UI as SortSelect or FilterDrawer Sort by section · React
+  participant Filters as Filters store · Redux Toolkit filters slice
+  participant URL as URL mirror · Next.js App Router router
+  participant Cache as Product cache · RTK Query in Redux
+  participant API as DummyJSON REST API
 
   Ops->>UI: Choose Default or one of five sort values
   alt Same value as current Redux sort
     UI-->>Ops: Close menu without dispatch
   else Value differs
-    UI->>Filters: dispatch setSort(value or null) keeping page
-    Filters->>URL: router.push canonical URL with new sort or without sort
-    Filters->>RTK: New query args keeping Redux page
-    RTK-->>Ops: Twelve skeleton rows or cards for sort-only case
-    alt No search no category and non-default sort
-      RTK->>API: GET /products limit 12 skip N sortBy field order direction
+    UI->>Filters: Dispatch setSort(value or null) and keep current page
+    Filters->>URL: Push canonical URL with router.push adding or removing sort
+    Filters->>Cache: Re-key query args via buildQueryPlan(filters)
+    Cache-->>Ops: Show twelve skeleton rows or cards for sort-only case
+    alt No search, no category and non-default sort
+      Cache->>API: GET /products?limit=12&skip=N&sortBy=field&order=direction
     else Search or category present
-      RTK->>API: GET search or category endpoint with limit 0
+      Cache->>API: GET search or category endpoint with limit=0
     end
     alt Request succeeds with items
-      API-->>RTK: products and total
-      RTK-->>Ops: Render sorted results with pagination
+      API-->>Cache: Return products and total
+      Cache-->>Ops: Render sorted results with pagination
       opt Page now exceeds totalPages
-        UI->>Filters: dispatch clampPage(maxPage)
-        Filters->>URL: router.replace mirrored clamped page
+        Filters->>Cache: Re-key query args after clampPage(maxPage)
+        Filters->>URL: Replace mirrored page with router.replace
       end
     else Request succeeds with zero items
-      API-->>RTK: products empty total 0
-      RTK-->>Ops: Empty state
+      API-->>Cache: Return products [] and total 0
+      Cache-->>Ops: Show ProductsEmptyState
     else Request fails
-      API--xRTK: network or HTTP error
-      RTK-->>Ops: List error panel with Retry
+      API--xCache: Network or HTTP error
+      Cache-->>Ops: Show ProductsErrorState with Retry
     end
   end
 ```
@@ -487,39 +487,39 @@ sequenceDiagram
 sequenceDiagram
   autonumber
   actor Ops as Operator
-  participant Pag as Pagination controls
-  participant Filters as Redux filters slice
-  participant URL as Next router and URL mirror
-  participant RTK as RTK Query cache in Redux
-  participant API as DummyJSON API
+  participant Pag as ProductsPagination · React
+  participant Filters as Filters store · Redux Toolkit filters slice
+  participant URL as URL mirror · Next.js App Router router
+  participant Cache as Product cache · RTK Query in Redux
+  participant API as DummyJSON REST API
 
   Ops->>Pag: Click page number or Previous or Next
   alt Disabled arrow
-    Pag-->>Ops: No action
+    Pag-->>Ops: Do nothing
   else Enabled target page
-    Pag->>Filters: dispatch setPage(target)
-    Filters->>URL: router.push canonical URL with page target
-    Filters->>RTK: New page arg
-    RTK-->>Ops: Show twelve skeletons and keep disabled pager
+    Pag->>Filters: Dispatch setPage(target)
+    Filters->>URL: Push canonical URL with page target via router.push
+    Filters->>Cache: Re-key query args with new page
+    Cache-->>Ops: Show twelve skeletons and disabled pagination
     alt Server paginated case
-      RTK->>API: GET endpoint with limit 12 skip target minus 1 times 12
+      Cache->>API: GET endpoint with limit=12&skip=(target-1)*12
     else Client paginated case
-      RTK->>API: GET endpoint with limit 0
+      Cache->>API: GET endpoint with limit=0
     end
     alt Success with items
-      API-->>RTK: products total
-      RTK-->>Ops: Render page range and adaptive pager
+      API-->>Cache: Return products and total
+      Cache-->>Ops: Render page range and adaptive pagination
       opt Target page exceeds totalPages
-        Pag->>Filters: dispatch clampPage(maxPage)
-        Filters->>URL: router.replace mirrored clamped page
-        Filters->>RTK: Fetch clamped page args
+        Pag->>Filters: Dispatch clampPage(maxPage)
+        Filters->>URL: Replace mirrored page with router.replace
+        Filters->>Cache: Re-key query args for clamped page
       end
     else Success with zero items
-      API-->>RTK: products empty total 0
-      RTK-->>Ops: Empty state with disabled pagination
+      API-->>Cache: Return products [] and total 0
+      Cache-->>Ops: Show ProductsEmptyState and disabled pagination
     else Request fails
-      API--xRTK: network or HTTP error
-      RTK-->>Ops: List error panel with Retry keeping target page
+      API--xCache: Network or HTTP error
+      Cache-->>Ops: Show ProductsErrorState with Retry keeping target page
     end
   end
 ```
@@ -573,42 +573,42 @@ sequenceDiagram
 sequenceDiagram
   autonumber
   actor Ops as Operator
-  participant Dialog as Edit product dialog or sheet
-  participant Form as RHF and Yup form
-  participant RTK as RTK Query cache in Redux
-  participant API as DummyJSON API
-  participant Toast as Toast viewport
+  participant Dialog as EditProductDialog or EditProductSheet · React
+  participant Form as ProductWizardForm · React Hook Form + Yup
+  participant Cache as Product cache · RTK Query in Redux
+  participant API as DummyJSON REST API
+  participant Toast as Toast · local React queue
 
-  Ops->>Dialog: Click pencil for a product
-  Dialog->>Form: Prefill step 1 of 4 from cached product
+  Ops->>Dialog: Click pencil for a server product
+  Dialog->>Form: Prefill Step 1 from cached product via productToFormDefaults
   loop Steps 1 to 3
-    Ops->>Form: Continue or Back
-    Form->>Form: Validate current step with Yup
+    Ops->>Form: Click Continue or Back
+    Form->>Form: Validate current step with Yup step schema
     alt Validation fails
-      Form-->>Ops: Inline errors and focus first invalid field
+      Form-->>Ops: Show inline errors and focus first invalid field
     else Validation passes
-      Form-->>Ops: Advance or go back keeping all values
+      Form-->>Ops: Advance or go back and keep all values
     end
   end
-  Ops->>Form: Save changes
-  Form->>Form: Validate all four steps
+  Ops->>Form: Click Save changes
+  Form->>Form: Validate all four steps with productWizardSchema
   alt Validation fails on any step
-    Form-->>Ops: Jump to first invalid step focus first invalid field no PATCH
+    Form-->>Ops: Jump to first invalid step, focus first invalid field and send no PATCH
   else Validation passes
     Form->>Dialog: Close dialog
-    Form->>RTK: Snapshot cache and apply optimistic update
-    RTK-->>Ops: Updated values and Neutral Saving badge
-    alt Simulated 20 percent rejection or HTTP or network failure
-      RTK->>RTK: patch.undo restores previous cache values
-      Toast-->>Ops: Error toast Couldn't update product for 8 seconds with Retry
-      opt Retry clicked
-        Toast->>RTK: Reapply optimistic update and repeat PATCH with fresh random
+    Form->>Cache: patchProductUpdate snapshots cache and applies optimistic values
+    Cache-->>Ops: Show updated values and Saving badge
+    alt Simulated failure draw below 0.2 or HTTP or network failure
+      Cache->>Cache: Roll back cache via patch.undo
+      Toast-->>Ops: Show Couldn't update product toast for 8 seconds with Retry
+      opt Operator clicks Retry
+        Toast->>Cache: Reapply optimistic patch and repeat PATCH with fresh Math.random draw
       end
     else Success
-      RTK->>API: PATCH /products/id with mapped payload
-      API-->>RTK: 200 updated product
-      RTK->>RTK: Keep optimistic values and resolve Saving badge
-      Toast-->>Ops: Success toast Product updated for 4 seconds
+      Cache->>API: PATCH /products/{id} with UpdateProductRequest
+      API-->>Cache: Return 200 updated product
+      Cache->>Cache: Keep optimistic values and resolve Saving badge
+      Toast-->>Ops: Show Product updated toast for 4 seconds
     end
   end
 ```
@@ -642,36 +642,36 @@ sequenceDiagram
 sequenceDiagram
   autonumber
   actor Ops as Operator
-  participant Dialog as Delete confirm dialog
-  participant Filters as Redux filters slice
-  participant URL as Next router and URL mirror
-  participant RTK as RTK Query cache in Redux
-  participant API as DummyJSON API
-  participant Toast as Toast viewport
+  participant Dialog as ConfirmDeleteDialog · React
+  participant Filters as Filters store · Redux Toolkit filters slice
+  participant URL as URL mirror · Next.js App Router router
+  participant Cache as Product cache · RTK Query in Redux
+  participant API as DummyJSON REST API
+  participant Toast as Toast · local React queue
 
-  Ops->>Dialog: Click trash for a product
-  Dialog-->>Ops: Show Delete product question with Cancel and Delete
+  Ops->>Dialog: Click trash for a server product
+  Dialog-->>Ops: Show Delete product? dialog with Cancel and Delete
   alt Cancel or Escape
-    Dialog-->>Ops: Close dialog focus returns to trash button with no request
+    Dialog-->>Ops: Close dialog, restore focus to trash button and send no request
   else Delete confirmed
     Dialog-->>Ops: Close dialog immediately
-    RTK->>RTK: Snapshot cache and optimistically remove product
-    RTK-->>Ops: Row disappears and total updates
-    alt Simulated 20 percent rejection or HTTP or network failure
-      RTK->>RTK: patch.undo restores row and total and page
-      Toast-->>Ops: Error toast Couldn't delete product for 8 seconds with Retry
-      opt Retry clicked
-        Toast->>RTK: Reapply optimistic removal and repeat DELETE with fresh random
+    Cache->>Cache: patchProductDelete snapshots cache and removes product optimistically
+    Cache-->>Ops: Remove row and update total
+    alt Simulated failure draw below 0.2 or HTTP or network failure
+      Cache->>Cache: Roll back cache via patch.undo and restore row, total and page
+      Toast-->>Ops: Show Couldn't delete product toast for 8 seconds with Retry
+      opt Operator clicks Retry
+        Toast->>Cache: Reapply optimistic removal and repeat DELETE with fresh Math.random draw
       end
     else Success
-      RTK->>API: DELETE /products/id
-      API-->>RTK: 200 deleted product
-      RTK->>RTK: Keep removal and never refetch
-      Toast-->>Ops: Success toast Product deleted for 4 seconds
+      Cache->>API: DELETE /products/{id}
+      API-->>Cache: Return 200 deleted product
+      Cache->>Cache: Keep removal and skip any refetch
+      Toast-->>Ops: Show Product deleted toast for 4 seconds
       opt Page emptied above page 1
-        RTK->>Filters: dispatch clampPage(maxPage)
-        Filters->>URL: router.replace mirrored clamped page
-        Filters->>RTK: Query args for clamped page
+        Cache->>Filters: Dispatch clampPage(maxPage)
+        Filters->>URL: Replace mirrored page with router.replace
+        Filters->>Cache: Re-key query args for clamped page
       end
     end
   end
@@ -694,25 +694,27 @@ sequenceDiagram
 sequenceDiagram
   autonumber
   actor Ops as Operator
-  participant UI as Empty state and controls
-  participant Filters as Redux filters slice
-  participant URL as Next router and URL mirror
-  participant RTK as RTK Query cache in Redux
-  participant API as DummyJSON API
+  participant UI as ProductsEmptyState and toolbar controls · React
+  participant Filters as Filters store · Redux Toolkit filters slice
+  participant URL as URL mirror · Next.js App Router router
+  participant Cache as Product cache · RTK Query in Redux
+  participant API as DummyJSON REST API
 
-  API-->>RTK: zero items for active Redux filters
-  RTK-->>Ops: Empty state with No products match
+  Cache-->>Ops: Return zero items for active Redux filters
+  Cache-->>UI: Return success with total 0
+  UI-->>Ops: Show ProductsEmptyState with No products match
   Ops->>UI: Click Clear filters
-  UI->>Filters: dispatch clearFilters()
-  Filters->>URL: router.push /products?page=1
-  Filters->>RTK: Default list query args
-  RTK-->>Ops: Twelve skeleton rows or cards
+  UI->>Filters: Dispatch clearFilters() resetting search, category, sort and page
+  Filters->>URL: Push /products?page=1 via router.push
+  Filters->>Cache: Build default query args via buildQueryPlan(filters)
+  Cache-->>Ops: Show twelve skeleton rows or cards
+  Cache->>API: GET /products?limit=12&skip=0
   alt Default list succeeds
-    API-->>RTK: first page products total
-    RTK-->>Ops: Render default directory
+    API-->>Cache: Return first page products and total
+    Cache-->>Ops: Render default directory table or cards
   else Default list fails
-    API--xRTK: network or HTTP error
-    RTK-->>Ops: List error panel with Retry
+    API--xCache: Network or HTTP error
+    Cache-->>Ops: Show ProductsErrorState with Retry
   end
 ```
 
