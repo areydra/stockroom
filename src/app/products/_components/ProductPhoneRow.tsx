@@ -10,6 +10,7 @@ export type ProductPhoneRowProps = {
   categoryLabel: string;
   onEdit: (product: Product, trigger: HTMLButtonElement) => void;
   onDelete: (product: Product, trigger: HTMLButtonElement) => void;
+  pending?: boolean;
 };
 
 export function ProductPhoneRow({
@@ -17,6 +18,7 @@ export function ProductPhoneRow({
   categoryLabel,
   onEdit,
   onDelete,
+  pending = false,
 }: ProductPhoneRowProps) {
   const meta = `${categoryLabel} · ${product.sku}`;
 
@@ -39,12 +41,16 @@ export function ProductPhoneRow({
         className="w-22 shrink-0"
       />
       <div className="absolute top-1.5 right-3 flex w-22 flex-col items-end gap-1">
-        <BadgeStock status={product.availabilityStatus} />
+        <BadgeStock
+          status={product.availabilityStatus}
+          saving={pending}
+        />
         <span className="text-caption text-ink-500">{product.stock} in stock</span>
         <ProductActions
           product={product}
           onEdit={onEdit}
           onDelete={onDelete}
+          disabled={pending}
         />
       </div>
     </li>

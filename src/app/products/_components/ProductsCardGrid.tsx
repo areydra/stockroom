@@ -9,6 +9,7 @@ export type ProductsCardGridProps = {
   categories: readonly Category[] | undefined;
   onEditProduct: (product: Product, trigger: HTMLButtonElement) => void;
   onDeleteProduct: (product: Product, trigger: HTMLButtonElement) => void;
+  pendingProductIds?: ReadonlySet<number>;
 };
 
 export function ProductsCardGrid({
@@ -16,6 +17,7 @@ export function ProductsCardGrid({
   categories,
   onEditProduct,
   onDeleteProduct,
+  pendingProductIds,
 }: ProductsCardGridProps) {
   return (
     <ul
@@ -29,6 +31,7 @@ export function ProductsCardGrid({
           categoryLabel={getCategoryLabel(product.category, categories)}
           onEdit={onEditProduct}
           onDelete={onDeleteProduct}
+          pending={pendingProductIds?.has(product.id) ?? false}
         />
       ))}
     </ul>

@@ -10,6 +10,7 @@ export type ProductTableRowProps = {
   categoryLabel: string;
   onEdit: (product: Product, trigger: HTMLButtonElement) => void;
   onDelete: (product: Product, trigger: HTMLButtonElement) => void;
+  pending?: boolean;
 };
 
 export function ProductTableRow({
@@ -17,6 +18,7 @@ export function ProductTableRow({
   categoryLabel,
   onEdit,
   onDelete,
+  pending = false,
 }: ProductTableRowProps) {
   return (
     <tr className="h-16 border-t border-warm-200">
@@ -41,7 +43,10 @@ export function ProductTableRow({
       </td>
       <td className="px-4 text-small font-medium text-ink-500">{product.stock}</td>
       <td className="px-4">
-        <BadgeStock status={product.availabilityStatus} />
+        <BadgeStock
+          status={product.availabilityStatus}
+          saving={pending}
+        />
       </td>
       <td className="px-4">
         <div className="flex justify-end">
@@ -49,6 +54,7 @@ export function ProductTableRow({
             product={product}
             onEdit={onEdit}
             onDelete={onDelete}
+            disabled={pending}
           />
         </div>
       </td>

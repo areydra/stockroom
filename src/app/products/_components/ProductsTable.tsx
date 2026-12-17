@@ -11,6 +11,7 @@ export type ProductsTableProps = {
   categories: readonly Category[] | undefined;
   onEditProduct: (product: Product, trigger: HTMLButtonElement) => void;
   onDeleteProduct: (product: Product, trigger: HTMLButtonElement) => void;
+  pendingProductIds?: ReadonlySet<number>;
 };
 
 export function ProductsTable({
@@ -18,6 +19,7 @@ export function ProductsTable({
   categories,
   onEditProduct,
   onDeleteProduct,
+  pendingProductIds,
 }: ProductsTableProps) {
   return (
     <>
@@ -40,6 +42,7 @@ export function ProductsTable({
                 categoryLabel={getCategoryLabel(product.category, categories)}
                 onEdit={onEditProduct}
                 onDelete={onDeleteProduct}
+                pending={pendingProductIds?.has(product.id) ?? false}
               />
             ))}
           </tbody>
@@ -57,6 +60,7 @@ export function ProductsTable({
             categoryLabel={getCategoryLabel(product.category, categories)}
             onEdit={onEditProduct}
             onDelete={onDeleteProduct}
+            pending={pendingProductIds?.has(product.id) ?? false}
           />
         ))}
       </ul>

@@ -24,6 +24,7 @@ export type ProductsResultsProps = {
   onMeta: Dispatch<SetStateAction<DirectoryMeta>>;
   onEditProduct: (product: Product, trigger: HTMLButtonElement) => void;
   onDeleteProduct: (product: Product, trigger: HTMLButtonElement) => void;
+  pendingProductIds?: ReadonlySet<number>;
 };
 
 export function ProductsResults({
@@ -33,6 +34,7 @@ export function ProductsResults({
   onMeta,
   onEditProduct,
   onDeleteProduct,
+  pendingProductIds,
 }: ProductsResultsProps) {
   const { state, visibleProducts, categories, pagination, retry } = useProductsResultsModel({
     plan,
@@ -54,6 +56,7 @@ export function ProductsResults({
           categories={categories}
           onEditProduct={onEditProduct}
           onDeleteProduct={onDeleteProduct}
+          pendingProductIds={pendingProductIds}
         />
       ) : (
         <ProductsTable
@@ -61,6 +64,7 @@ export function ProductsResults({
           categories={categories}
           onEditProduct={onEditProduct}
           onDeleteProduct={onDeleteProduct}
+          pendingProductIds={pendingProductIds}
         />
       )}
       <ProductsPagination

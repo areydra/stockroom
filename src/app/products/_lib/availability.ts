@@ -1,5 +1,7 @@
 export type StockStatusTone = "success" | "warning" | "danger" | "neutral";
 
+import type { AvailabilityStatus } from "@/types/product.types";
+
 export type StockBadge = {
   label: string;
   tone: StockStatusTone;
@@ -29,4 +31,10 @@ export function getStockCountBadge(stock: number): StockBadge {
   if (stock <= 0) return OUT_OF_STOCK;
   if (stock <= LOW_STOCK_MAX) return LOW_STOCK;
   return IN_STOCK;
+}
+
+export function stockToAvailabilityStatus(stock: number): AvailabilityStatus {
+  if (stock <= 0) return "Out of Stock";
+  if (stock <= LOW_STOCK_MAX) return "Low Stock";
+  return "In Stock";
 }

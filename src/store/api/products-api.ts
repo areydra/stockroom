@@ -4,13 +4,20 @@ import { API_BASE_URL } from "@/constants/inventory";
 import type {
   AvailabilityStatus,
   Category,
+  DeleteProductResponse,
   GetProductsArgs,
   GetProductsByCategoryArgs,
   Product,
   ProductPageResponse,
   RawProduct,
   SearchProductsArgs,
+  UpdateProductRequest,
 } from "@/types/product.types";
+
+import { drawMutationFailure, normalizeApiError } from "./simulated-failure";
+
+import type { ApiError } from "./simulated-failure";
+import type { BaseQueryFn, FetchArgs } from "@reduxjs/toolkit/query/react";
 
 export type RawProductPage = {
   products: RawProduct[];
@@ -24,6 +31,34 @@ export type RawCategory = {
   name: string;
   url: string;
   [key: string]: unknown;
+};
+
+export type UpdateProductArgs = {
+  id: number;
+  changes: UpdateProductRequest;
+};
+
+export type DeleteProductArgs = {
+  id: number;
+};
+
+export type RawDeletedProduct = {
+  id?: unknown;
+  title?: unknown;
+  [key: string]: unknown;
+};
+
+export type RawUpdatedProduct = {
+  id?: unknown;
+  title?: unknown;
+  price?: unknown;
+  [key: string]: unknown;
+};
+
+export type UpdateProductResponse = {
+  id: number;
+  title: string;
+  price: number;
 };
 
 const AVAILABILITY_STATUSES: readonly string[] = ["In Stock", "Low Stock", "Out of Stock"];
@@ -77,9 +112,40 @@ export function toCategories(raw: readonly RawCategory[]): Category[] {
   }));
 }
 
+export function toDeleteProductResponse(raw: RawDeletedProduct, id: number): DeleteProductResponse {
+  return {
+    id: typeof raw.id === "number" ? raw.id : id,
+    title: typeof raw.title === "string" ? raw.title : "",
+  };
+}
+
+export function toUpdateProductResponse(
+  raw: RawUpdatedProduct,
+  id: number,
+  changes: UpdateProductRequest,
+): UpdateProductResponse {
+  return {
+    id: typeof raw.id === "number" ? raw.id : id,
+    title: typeof raw.title === "string" && raw.title.length > 0 ? raw.title : changes.title,
+    price: typeof raw.price === "number" && Number.isFinite(raw.price) ? raw.price : changes.price,
+  };
+}
+
+const rawBaseQuery = fetchBaseQuery({ baseUrl: API_BASE_URL });
+
+const appBaseQuery: BaseQueryFn<string | FetchArgs, unknown, ApiError> = async (
+  args,
+  api,
+  extraOptions,
+) => {
+  const result = await rawBaseQuery(args, api, extraOptions);
+  if (result.error) return { error: normalizeApiError(result.error) };
+  return result;
+};
+
 export const productsApi = createApi({
   reducerPath: "api",
-  baseQuery: fetchBaseQuery({ baseUrl: API_BASE_URL }),
+  baseQuery: appBaseQuery,
   refetchOnFocus: false,
   refetchOnReconnect: false,
   refetchOnMountOrArgChange: false,
@@ -122,6 +188,39 @@ export const productsApi = createApi({
       query: () => "/products/categories",
       transformResponse: (response) => toCategories(response as RawCategory[]),
     }),
+    updateProduct: builder.mutation<UpdateProductResponse, UpdateProductArgs>({
+      queryFn: async ({ id, changes }, _api, _extra, baseQuery) => {
+        if (drawMutationFailure()) {
+          return { error: { kind: "simulated" } satisfies ApiError };
+        }
+
+        const result = await baseQuery({
+          url: `/products/${id}`,
+          method: "PATCH",
+          body: changes,
+        });
+
+        if (result.error) return { error: result.error };
+
+        return { data: toUpdateProductResponse(result.data as RawUpdatedProduct, id, changes) };
+      },
+    }),
+    deleteProduct: builder.mutation<DeleteProductResponse, DeleteProductArgs>({
+      queryFn: async ({ id }, _api, _extra, baseQuery) => {
+        if (drawMutationFailure()) {
+          return { error: { kind: "simulated" } satisfies ApiError };
+        }
+
+        const result = await baseQuery({
+          url: `/products/${id}`,
+          method: "DELETE",
+        });
+
+        if (result.error) return { error: result.error };
+
+        return { data: toDeleteProductResponse(result.data as RawDeletedProduct, id) };
+      },
+    }),
   }),
 });
 
@@ -130,6 +229,8 @@ export const {
   useSearchProductsQuery,
   useGetProductsByCategoryQuery,
   useGetCategoriesQuery,
+  useUpdateProductMutation,
+  useDeleteProductMutation,
 } = productsApi;
 
 export const productsApiReducer = productsApi.reducer;

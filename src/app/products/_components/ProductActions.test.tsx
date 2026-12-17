@@ -49,4 +49,21 @@ describe("ProductActions", () => {
     fireEvent.click(remove);
     expect(onDelete).toHaveBeenCalledWith(PRODUCT, remove);
   });
+
+  it("disables both actions while the product mutation is pending", () => {
+    render(
+      <ProductActions
+        product={PRODUCT}
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
+        disabled
+      />,
+    );
+    expect(
+      screen.getByRole("button", { name: "Edit Essence Mascara Lash Princess" }),
+    ).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Delete Essence Mascara Lash Princess" }),
+    ).toBeDisabled();
+  });
 });

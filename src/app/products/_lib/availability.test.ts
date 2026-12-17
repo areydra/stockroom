@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { getAvailabilityBadge, getStockCountBadge } from "./availability";
+import {
+  getAvailabilityBadge,
+  getStockCountBadge,
+  stockToAvailabilityStatus,
+} from "./availability";
 
 describe("getAvailabilityBadge", () => {
   it("maps the three API statuses to labels and tones", () => {
@@ -32,5 +36,15 @@ describe("getStockCountBadge", () => {
   it("maps 13 and above to in stock", () => {
     expect(getStockCountBadge(13)).toEqual({ label: "In stock", tone: "success" });
     expect(getStockCountBadge(200)).toEqual({ label: "In stock", tone: "success" });
+  });
+});
+
+describe("stockToAvailabilityStatus", () => {
+  it("maps edited stock onto the API status vocabulary used by the badge", () => {
+    expect(stockToAvailabilityStatus(0)).toBe("Out of Stock");
+    expect(stockToAvailabilityStatus(1)).toBe("Low Stock");
+    expect(stockToAvailabilityStatus(12)).toBe("Low Stock");
+    expect(stockToAvailabilityStatus(13)).toBe("In Stock");
+    expect(stockToAvailabilityStatus(200)).toBe("In Stock");
   });
 });

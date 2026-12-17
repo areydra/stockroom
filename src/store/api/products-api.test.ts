@@ -3,7 +3,13 @@ import { describe, expect, it } from "vitest";
 
 import type { RawProduct } from "@/types/product.types";
 
-import { toCategories, toProduct, toProductPage } from "./products-api";
+import {
+  toCategories,
+  toDeleteProductResponse,
+  toProduct,
+  toProductPage,
+  toUpdateProductResponse,
+} from "./products-api";
 
 function rawProduct(overrides: Partial<RawProduct> = {}): RawProduct {
   return {
@@ -132,5 +138,64 @@ describe("toCategories", () => {
       { slug: "beauty", name: "Beauty", url: "https://dummyjson.com/products/category/beauty" },
     ]);
     expect(Object.keys(categories[0] ?? {}).sort()).toEqual(["name", "slug", "url"]);
+  });
+});
+
+describe("toDeleteProductResponse", () => {
+  it("keeps only id and title and falls back to the requested id", () => {
+    expect(
+      toDeleteProductResponse(
+        {
+          id: 7,
+          title: "Gaming Laptop Pro",
+          reviews: [{ reviewerEmail: "secret@example.com" }],
+          other: "ignored",
+        },
+        7,
+      ),
+    ).toEqual({ id: 7, title: "Gaming Laptop Pro" });
+    expect(toDeleteProductResponse({ title: "Missing id" }, 9)).toEqual({
+      id: 9,
+      title: "Missing id",
+    });
+  });
+});
+
+describe("toUpdateProductResponse", () => {
+  it("normalizes the sparse PATCH echo without requiring dimensions or sku", () => {
+    expect(
+      toUpdateProductResponse(
+        { id: 1, title: "Test", price: 12.5, reviews: [{ reviewerEmail: "secret@example.com" }] },
+        1,
+        {
+          title: "Fallback title",
+          brand: "Essence",
+          category: "beauty",
+          description: "A long enough description.",
+          price: 9.99,
+          stock: 5,
+          discountPercentage: 0,
+          variations: [],
+          weight: 1,
+          dimensions: { width: 1, height: 2, depth: 3 },
+          requiresSpecialHandling: false,
+        },
+      ),
+    ).toEqual({ id: 1, title: "Test", price: 12.5 });
+    expect(
+      toUpdateProductResponse({}, 4, {
+        title: "Fallback title",
+        brand: "Essence",
+        category: "beauty",
+        description: "A long enough description.",
+        price: 9.99,
+        stock: 5,
+        discountPercentage: 0,
+        variations: [],
+        weight: 1,
+        dimensions: { width: 1, height: 2, depth: 3 },
+        requiresSpecialHandling: false,
+      }),
+    ).toEqual({ id: 4, title: "Fallback title", price: 9.99 });
   });
 });

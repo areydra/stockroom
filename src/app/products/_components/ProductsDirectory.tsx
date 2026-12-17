@@ -5,8 +5,9 @@ import { useEffect, useRef, useState } from "react";
 import { selectFilters } from "@/store/filters-slice";
 import { useAppSelector } from "@/store/typed-hooks";
 import { selectViewMode } from "@/store/ui-slice";
-import type { Product } from "@/types/product.types";
+import type { Product, UpdateProductRequest } from "@/types/product.types";
 
+import { useProductMutations } from "../_hooks/use-product-mutations";
 import { useProductsQueryParams } from "../_hooks/use-products-query-params";
 import { buildQueryPlan } from "../_lib/query-plan";
 
@@ -15,6 +16,7 @@ import { EditProductDialog } from "./EditProductDialog";
 import { ProductsListSkeleton } from "./ProductsListSkeleton";
 import { ProductsPagination } from "./ProductsPagination";
 import { ProductsResults } from "./ProductsResults";
+import { ProductsToastViewport } from "./ProductsToastViewport";
 import { ProductsToolbar } from "./ProductsToolbar";
 
 import type { DirectoryMeta } from "../_lib/results-state";
@@ -26,6 +28,7 @@ export function ProductsDirectory() {
   const [editTarget, setEditTarget] = useState<Product | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
   const restoreFocusRef = useRef<HTMLButtonElement | null>(null);
+  const { pendingProductIds, toast, updateProduct, deleteProduct } = useProductMutations();
   const { ready } = useProductsQueryParams({
     total: meta.total,
     categorySlugs: meta.categorySlugs,
@@ -40,7 +43,19 @@ export function ProductsDirectory() {
       const trigger = restoreFocusRef.current;
       if (!trigger) return;
       restoreFocusRef.current = null;
-      trigger.focus();
+
+      if (trigger.isConnected) {
+        trigger.focus();
+        return;
+      }
+
+      const nextAction = document.querySelector<HTMLButtonElement>("button[aria-label^='Edit ']");
+      if (nextAction) {
+        nextAction.focus();
+        return;
+      }
+
+      document.querySelector<HTMLElement>("h1")?.focus();
     },
     [editTarget, deleteTarget],
   );
@@ -59,16 +74,19 @@ export function ProductsDirectory() {
     setEditTarget(null);
   }
 
-  function handleSaveEdit() {
+  function handleSaveEdit(request: UpdateProductRequest) {
+    const product = editTarget;
     setEditTarget(null);
+    if (product) updateProduct(product, request);
   }
 
   function handleCloseDelete() {
     setDeleteTarget(null);
   }
 
-  function handleConfirmDelete() {
+  function handleConfirmDelete(product: Product) {
     setDeleteTarget(null);
+    deleteProduct(product);
   }
 
   return (
@@ -83,6 +101,7 @@ export function ProductsDirectory() {
             onMeta={setMeta}
             onEditProduct={handleEditProduct}
             onDeleteProduct={handleDeleteProduct}
+            pendingProductIds={pendingProductIds}
           />
         ) : (
           <>
@@ -109,6 +128,11 @@ export function ProductsDirectory() {
           onConfirm={handleConfirmDelete}
         />
       ) : null}
+      <ProductsToastViewport
+        toast={toast.active}
+        onPause={toast.pause}
+        onResume={toast.resume}
+      />
     </main>
   );
 }

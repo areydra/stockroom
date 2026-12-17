@@ -17,7 +17,12 @@ export function ProductsTopbar() {
             </span>
             <span className="text-body font-bold text-ink-950">Stockroom</span>
           </div>
-          <h1 className="mt-2 text-h3 text-ink-950 lg:text-h1">Products</h1>
+          <h1
+            tabIndex={-1}
+            className="mt-2 text-h3 text-ink-950 lg:text-h1"
+          >
+            Products
+          </h1>
           <p className="mt-1 text-small text-ink-500">Product directory</p>
         </div>
       </div>

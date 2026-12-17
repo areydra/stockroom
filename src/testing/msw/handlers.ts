@@ -95,4 +95,19 @@ export const handlers = [
     const sorted = sortList(PRODUCT_FIXTURES, params);
     return HttpResponse.json(paginate(sorted, params));
   }),
+  http.patch(`${API_ORIGIN}/products/:id`, async ({ request, params }) => {
+    recordRequest(request);
+    const id = Number(params.id);
+    const existing = PRODUCT_FIXTURES.find((product) => product.id === id);
+    if (!existing) return new HttpResponse(null, { status: 404 });
+    const body = (await request.json()) as Record<string, unknown>;
+    return HttpResponse.json({ ...existing, ...body, id });
+  }),
+  http.delete(`${API_ORIGIN}/products/:id`, ({ request, params }) => {
+    recordRequest(request);
+    const id = Number(params.id);
+    const existing = PRODUCT_FIXTURES.find((product) => product.id === id);
+    if (!existing) return new HttpResponse(null, { status: 404 });
+    return HttpResponse.json(existing);
+  }),
 ];
