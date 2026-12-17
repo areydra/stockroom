@@ -19,6 +19,13 @@ export const EMPTY_PRODUCT_FORM_VALUES: ProductWizardFormValues = {
   specialShippingNotes: "",
 };
 
+export function cloneProductFormValues(values: ProductWizardFormValues): ProductWizardFormValues {
+  return {
+    ...values,
+    variations: values.variations.map((variation) => ({ ...variation })),
+  };
+}
+
 function inputNumber(value: string): number {
   const trimmed = value.trim();
   return trimmed.length === 0 ? 0 : Number(trimmed);

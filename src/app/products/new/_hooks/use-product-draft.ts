@@ -7,7 +7,7 @@ import {
   readProductDraft,
   writeProductDraft,
 } from "@/lib/product-draft-storage";
-import { EMPTY_PRODUCT_FORM_VALUES } from "@/lib/product-wizard-defaults";
+import { cloneProductFormValues, EMPTY_PRODUCT_FORM_VALUES } from "@/lib/product-wizard-defaults";
 import type { ProductWizardFormValues, ProductWizardStep } from "@/lib/product-wizard-schema";
 import type { AppDispatch } from "@/store";
 import {
@@ -79,7 +79,7 @@ function persistDraft(
 
   const nextDraft: ProductDraft = {
     schemaVersion: 1,
-    values,
+    values: cloneProductFormValues(values),
     currentStep,
     savedAt: new Date().toISOString(),
   };
@@ -105,7 +105,7 @@ export function useProductDraft({
       const storedDraft = readProductDraft();
       if (storedDraft !== null) {
         dispatch(hydrateDraft(storedDraft));
-        reset(storedDraft.values);
+        reset(cloneProductFormValues(storedDraft.values));
         setCurrentStep(storedDraft.currentStep);
         setPromptOpen(true);
       } else {
@@ -169,7 +169,7 @@ export function useProductDraft({
   function resolveDiscard(): void {
     dispatch(discardDraft());
     clearProductDraft();
-    reset(EMPTY_PRODUCT_FORM_VALUES);
+    reset(cloneProductFormValues(EMPTY_PRODUCT_FORM_VALUES));
     setCurrentStep(1);
     setPromptOpen(false);
     scheduleFocus(DISCARD_FOCUS_SELECTOR);

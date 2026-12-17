@@ -1,4 +1,4 @@
-import { NewProductHeader } from "./_components/NewProductHeader";
+import { NewProductPage } from "./_components/NewProductPage";
 
 import type { Metadata } from "next";
 
@@ -7,10 +7,5 @@ export const metadata: Metadata = {
 };
 
 export default function NewProductRoute() {
-  return (
-    <>
-      <NewProductHeader />
-      <main className="mx-auto w-full max-w-[1024px] px-4 pb-12 md:px-6 lg:px-0" />
-    </>
-  );
+  return <NewProductPage />;
 }
