@@ -3,30 +3,15 @@
 import { Icon } from "@/components/Icon";
 import type { ProductWizardFormMode } from "@/components/products/ProductWizardForm";
 import type { ProductWizardStep } from "@/lib/product-wizard-schema";
+import { PRODUCT_WIZARD_STEPS, stepState } from "@/lib/product-wizard-steps";
 
 export type ProductWizardStepperProps = {
   currentStep: ProductWizardStep;
   mode: ProductWizardFormMode;
 };
 
-const STEPS: readonly { step: ProductWizardStep; label: string }[] = [
-  { step: 1, label: "Basic info" },
-  { step: 2, label: "Pricing & stock" },
-  { step: 3, label: "Shipping" },
-  { step: 4, label: "Review" },
-];
-
-function stepState(
-  currentStep: ProductWizardStep,
-  step: ProductWizardStep,
-): "completed" | "current" | "later" {
-  if (step < currentStep) return "completed";
-  if (step === currentStep) return "current";
-  return "later";
-}
-
 export function ProductWizardStepper({ currentStep, mode }: ProductWizardStepperProps) {
-  const current = STEPS.find((item) => item.step === currentStep);
+  const current = PRODUCT_WIZARD_STEPS.find((item) => item.step === currentStep);
 
   return (
     <>
@@ -34,7 +19,7 @@ export function ProductWizardStepper({ currentStep, mode }: ProductWizardStepper
         aria-label={mode === "create" ? "Product steps" : "Edit steps"}
         className="hidden h-7 w-full max-w-[720px] items-center gap-3 md:flex"
       >
-        {STEPS.map((item) => {
+        {PRODUCT_WIZARD_STEPS.map((item) => {
           const state = stepState(currentStep, item.step);
           return (
             <li

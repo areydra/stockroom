@@ -10,14 +10,11 @@ import { setSort } from "@/store/filters-slice";
 import { useAppDispatch, useAppSelector } from "@/store/typed-hooks";
 import type { SortValue } from "@/types/product.types";
 
+import { sortLabelFor } from "../_lib/sort-label";
+
 export type SortSelectProps = {
   className?: string;
 };
-
-function sortLabelFor(value: SortValue | null): string {
-  const match = SORT_OPTIONS.find((option) => option.value === value);
-  return match ? match.label : "Default";
-}
 
 export function SortSelect({ className }: SortSelectProps) {
   const sort = useAppSelector((state) => state.filters.sort);

@@ -4,6 +4,12 @@ export type DirectoryMeta = {
   categorySlugs: readonly string[] | null;
 };
 
+export const INITIAL_DIRECTORY_META: DirectoryMeta = {
+  planKey: null,
+  total: null,
+  categorySlugs: null,
+};
+
 export type ResultsViewState = "loading" | "error" | "clamped" | "empty" | "ready";
 
 export type CommittedRange = {

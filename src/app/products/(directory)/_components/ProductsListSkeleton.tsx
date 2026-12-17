@@ -1,3 +1,5 @@
+import { PAGE_SIZE } from "@/constants/inventory";
+
 import { ProductCardSkeleton } from "./ProductCardSkeleton";
 import { ProductPhoneRowSkeleton } from "./ProductPhoneRowSkeleton";
 import { ProductsTableHead } from "./ProductsTableHead";
@@ -7,9 +9,9 @@ export type ProductsListSkeletonProps = {
   viewMode?: "table" | "cards";
 };
 
-const SKELETON_ITEMS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
-
 export function ProductsListSkeleton({ viewMode = "table" }: ProductsListSkeletonProps) {
+  const skeletonItems = Array.from({ length: PAGE_SIZE }, (_, index) => index);
+
   if (viewMode === "cards") {
     return (
       <div aria-busy="true">
@@ -20,7 +22,7 @@ export function ProductsListSkeleton({ viewMode = "table" }: ProductsListSkeleto
           Loading products...
         </p>
         <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {SKELETON_ITEMS.map((item) => (
+          {skeletonItems.map((item) => (
             <ProductCardSkeleton key={item} />
           ))}
         </ul>
@@ -49,7 +51,7 @@ export function ProductsListSkeleton({ viewMode = "table" }: ProductsListSkeleto
           </colgroup>
           <ProductsTableHead />
           <tbody>
-            {SKELETON_ITEMS.map((item) => (
+            {skeletonItems.map((item) => (
               <ProductTableRowSkeleton key={item} />
             ))}
           </tbody>
@@ -60,7 +62,7 @@ export function ProductsListSkeleton({ viewMode = "table" }: ProductsListSkeleto
         aria-label="Products"
         className="flex flex-col gap-3 md:hidden"
       >
-        {SKELETON_ITEMS.map((item) => (
+        {skeletonItems.map((item) => (
           <ProductPhoneRowSkeleton key={item} />
         ))}
       </ul>

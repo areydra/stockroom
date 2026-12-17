@@ -1,13 +1,10 @@
 "use client";
 
-import { SegmentedView, type SegmentedViewOption } from "@/components/ui/SegmentedView";
+import { SegmentedView } from "@/components/ui/SegmentedView";
 import { useAppDispatch, useAppSelector } from "@/store/typed-hooks";
-import { selectViewMode, setViewMode, type ViewMode } from "@/store/ui-slice";
+import { selectViewMode, setViewMode } from "@/store/ui-slice";
 
-const VIEW_OPTIONS = [
-  { value: "table", label: "Table", ariaLabel: "Table view", icon: "table" },
-  { value: "cards", label: "Cards", ariaLabel: "Cards view", icon: "grid" },
-] as const satisfies readonly SegmentedViewOption<ViewMode>[];
+import { VIEW_OPTIONS } from "../_lib/view-options";
 
 export type ViewToggleProps = {
   className?: string;

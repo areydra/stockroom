@@ -1,19 +1,11 @@
 import type { ReactNode } from "react";
 
-import { Inter } from "next/font/google";
-
+import { inter } from "@/lib/fonts";
 import { StoreProvider } from "@/store/StoreProvider";
 
 import type { Metadata } from "next";
 
 import "./globals.css";
-
-const inter = Inter({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  display: "swap",
-  variable: "--font-inter",
-});
 
 export const dynamic = "force-dynamic";
 

@@ -9,15 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { FieldInput } from "@/components/ui/FieldInput";
 import { cn } from "@/lib/cn";
 import type { ProductWizardFormValues } from "@/lib/product-wizard-schema";
-
-const VARIATION_FIELDS = [
-  { key: "color", label: "Color", inputMode: "text" },
-  { key: "size", label: "Size", inputMode: "text" },
-  { key: "sku", label: "SKU code", inputMode: "text" },
-  { key: "extraPrice", label: "Extra price", inputMode: "decimal" },
-] as const;
-
-const FIELD_WRAPPER_CLASSES = "min-w-0 [&_label]:lg:sr-only";
+import { VARIATION_FIELDS, VARIATION_FIELD_WRAPPER_CLASSES } from "@/lib/product-wizard-variations";
 
 export function VariationsField() {
   const {
@@ -84,7 +76,7 @@ export function VariationsField() {
                   <div
                     key={fieldConfig.key}
                     className={cn(
-                      FIELD_WRAPPER_CLASSES,
+                      VARIATION_FIELD_WRAPPER_CLASSES,
                       fieldConfig.key === "sku" && "md:col-span-2 lg:col-span-1",
                     )}
                   >

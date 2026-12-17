@@ -12,6 +12,7 @@ export const SKU_PATTERN = /^SKU-[A-Z]{3}-[0-9]{4}$/;
 export const SESSION_PRODUCT_SKU_PATTERN = /^[A-Z]{3}-[A-Z]{3}-[A-Z]{3}-[0-9]{3}$/;
 export const PRODUCT_DRAFT_STORAGE_KEY = "stockroom.product-draft.v1";
 export const PRODUCT_DRAFT_SCHEMA_VERSION = 1;
+export const PENDING_CREATE_MAX_AGE_MS = 5000;
 
 export type SortOption = {
   value: SortValue | null;

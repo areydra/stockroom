@@ -2,8 +2,7 @@ import { FieldHint } from "@/components/ui/FieldHint";
 import { SkeletonButton } from "@/components/ui/SkeletonButton";
 import { SkeletonImage } from "@/components/ui/SkeletonImage";
 import { SkeletonText } from "@/components/ui/SkeletonText";
-
-const STEPS = ["Basic info", "Pricing & stock", "Shipping", "Review"] as const;
+import { PRODUCT_WIZARD_STEPS } from "@/lib/product-wizard-steps";
 
 export function NewProductPageSkeleton() {
   return (
@@ -20,7 +19,7 @@ export function NewProductPageSkeleton() {
           aria-label="Product steps"
           className="hidden h-7 w-full max-w-[720px] items-center gap-3 md:flex"
         >
-          {STEPS.map((label) => (
+          {PRODUCT_WIZARD_STEPS.map(({ label }) => (
             <li
               key={label}
               className="flex min-w-0 flex-1 items-center gap-3"

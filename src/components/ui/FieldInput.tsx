@@ -2,6 +2,7 @@ import type { ComponentProps } from "react";
 
 import { cn } from "@/lib/cn";
 
+import { fieldDescribedBy } from "./field-helpers";
 import { FieldHint } from "./FieldHint";
 
 export type FieldInputProps = Omit<ComponentProps<"input">, "id"> & {
@@ -10,12 +11,6 @@ export type FieldInputProps = Omit<ComponentProps<"input">, "id"> & {
   hint?: string;
   error?: string;
 };
-
-export function fieldDescribedBy(id: string, hint?: string, error?: string): string | undefined {
-  if (error) return `${id}-error`;
-  if (hint) return `${id}-hint`;
-  return undefined;
-}
 
 export function FieldInput({ id, label, hint, error, className, ...props }: FieldInputProps) {
   return (

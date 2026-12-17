@@ -3,8 +3,8 @@ import type { ComponentProps } from "react";
 import { Icon } from "@/components/Icon";
 import { cn } from "@/lib/cn";
 
+import { fieldDescribedBy } from "./field-helpers";
 import { FieldHint } from "./FieldHint";
-import { fieldDescribedBy } from "./FieldInput";
 
 export type FieldSelectProps = Omit<ComponentProps<"select">, "id"> & {
   id: string;

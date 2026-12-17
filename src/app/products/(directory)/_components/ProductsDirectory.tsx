@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { usePathname } from "next/navigation";
 
+import { PENDING_CREATE_MAX_AGE_MS } from "@/constants/inventory";
 import { patchProductCreate } from "@/store/api/cache-patch";
 import { selectFilters } from "@/store/filters-slice";
 import { clearPendingCreate, selectPendingCreate } from "@/store/product-draft-slice";
@@ -14,6 +15,7 @@ import type { Product, UpdateProductRequest } from "@/types/product.types";
 import { useProductMutations } from "../_hooks/use-product-mutations";
 import { useProductsQueryParams } from "../_hooks/use-products-query-params";
 import { buildQueryPlan } from "../_lib/query-plan";
+import { INITIAL_DIRECTORY_META } from "../_lib/results-state";
 
 import { ConfirmDeleteDialog } from "./ConfirmDeleteDialog";
 import { EditProductDialog } from "./EditProductDialog";
@@ -26,11 +28,8 @@ import { ProductsToolbar } from "./ProductsToolbar";
 import type { CreateProductAttempt } from "../_hooks/use-product-mutations";
 import type { DirectoryMeta } from "../_lib/results-state";
 
-const INITIAL_META: DirectoryMeta = { planKey: null, total: null, categorySlugs: null };
-const PENDING_CREATE_MAX_AGE_MS = 5000;
-
 export function ProductsDirectory() {
-  const [meta, setMeta] = useState<DirectoryMeta>(INITIAL_META);
+  const [meta, setMeta] = useState<DirectoryMeta>(INITIAL_DIRECTORY_META);
   const [editTarget, setEditTarget] = useState<Product | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
   const [createAttempts, setCreateAttempts] = useState<CreateProductAttempt[]>([]);

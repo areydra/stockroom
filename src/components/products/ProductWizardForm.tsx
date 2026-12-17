@@ -3,24 +3,22 @@
 import { useEffect } from "react";
 
 import { FormProvider, type Path, type UseFormReturn } from "react-hook-form";
-import { ValidationError } from "yup";
 
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/cn";
-import {
-  basicInfoSchema,
-  pricingStockSchema,
-  productWizardSchema,
-  shippingSchema,
-} from "@/lib/product-wizard-schema";
 import type { ProductWizardFormValues, ProductWizardStep } from "@/lib/product-wizard-schema";
+import {
+  collectStepValidationIssues,
+  collectWizardValidationIssues,
+  firstInvalidPath,
+  PRODUCT_WIZARD_STEP_FIELDS,
+  type ValidationIssue,
+} from "@/lib/product-wizard-validation";
 
 import { StepBasicInfo } from "./ProductWizard/StepBasicInfo";
 import { StepPricingStock } from "./ProductWizard/StepPricingStock";
 import { StepShipping } from "./ProductWizard/StepShipping";
 import { ProductWizardReview } from "./ProductWizardReview";
-
-import type { AnyObjectSchema } from "yup";
 
 export type ProductWizardFormMode = "create" | "edit";
 
@@ -38,88 +36,6 @@ export type ProductWizardFormProps = {
   primingError?: boolean;
   onRetryPriming?: () => void;
 };
-
-const STEP_FIELDS: Record<ProductWizardStep, readonly Path<ProductWizardFormValues>[]> = {
-  1: ["title", "brand", "category", "description"],
-  2: ["price", "stock", "discount", "variations"],
-  3: [
-    "weight",
-    "width",
-    "height",
-    "depth",
-    "requiresSpecialHandling",
-    "hazardousMaterialDisclaimer",
-    "specialShippingNotes",
-  ],
-  4: [],
-};
-
-const VARIATION_KEYS = ["color", "size", "sku", "extraPrice"] as const;
-
-const STEP_SCHEMAS: Record<1 | 2 | 3, AnyObjectSchema> = {
-  1: basicInfoSchema,
-  2: pricingStockSchema,
-  3: shippingSchema,
-};
-
-type ValidationIssue = {
-  path: Path<ProductWizardFormValues>;
-  message: string;
-};
-
-function normalizeErrorPath(path: string): string {
-  return path.replace(/\[(\d+)\]/g, ".$1");
-}
-
-function collectValidationIssues(
-  schema: AnyObjectSchema,
-  values: ProductWizardFormValues,
-): ValidationIssue[] {
-  try {
-    schema.validateSync(values, { abortEarly: false });
-    return [];
-  } catch (error) {
-    if (!(error instanceof ValidationError)) throw error;
-    const errors = error.inner.length > 0 ? error.inner : [error];
-    const issues: ValidationIssue[] = [];
-    const seen = new Set<string>();
-
-    for (const entry of errors) {
-      const rawPath = entry.path;
-      if (typeof rawPath !== "string" || rawPath.length === 0) continue;
-      const path = normalizeErrorPath(rawPath);
-      if (seen.has(path)) continue;
-      seen.add(path);
-      issues.push({ path: path as Path<ProductWizardFormValues>, message: entry.message });
-    }
-
-    return issues;
-  }
-}
-
-function firstInvalidPath(
-  step: ProductWizardStep,
-  issues: readonly ValidationIssue[],
-  rows: readonly { color: string; size: string; sku: string; extraPrice: string }[],
-): Path<ProductWizardFormValues> | null {
-  const invalidPaths = new Set(issues.map((issue) => issue.path));
-
-  for (const field of STEP_FIELDS[step]) {
-    if (field === "variations") {
-      for (let index = 0; index < rows.length; index += 1) {
-        for (const key of VARIATION_KEYS) {
-          const path = `variations.${index}.${key}` as Path<ProductWizardFormValues>;
-          if (invalidPaths.has(path)) return path;
-        }
-      }
-      if (invalidPaths.has("variations")) return "variations";
-      continue;
-    }
-    if (invalidPaths.has(field)) return field;
-  }
-
-  return null;
-}
 
 export function ProductWizardForm({
   methods,
@@ -151,9 +67,9 @@ export function ProductWizardForm({
 
   async function validateCurrentStep(step: ProductWizardStep): Promise<boolean> {
     if (step === 4) return true;
-    const valid = await trigger([...STEP_FIELDS[step]], { shouldFocus: false });
+    const valid = await trigger([...PRODUCT_WIZARD_STEP_FIELDS[step]], { shouldFocus: false });
     if (!valid) {
-      const issues = collectValidationIssues(STEP_SCHEMAS[step], getValues());
+      const issues = collectStepValidationIssues(step, getValues());
       const path = invalidPathForStep(step, issues);
       if (path) setFocus(path);
     }
@@ -174,7 +90,7 @@ export function ProductWizardForm({
   async function handleSave() {
     if (saveDisabled || savePending) return;
 
-    const issues = collectValidationIssues(productWizardSchema, getValues());
+    const issues = collectWizardValidationIssues(getValues());
     if (issues.length === 0) {
       onSubmit(getValues());
       return;
@@ -195,9 +111,11 @@ export function ProductWizardForm({
     if (invalidStep !== currentStep) onStepChange(invalidStep);
 
     window.setTimeout(function validateAndFocusAfterStepJump() {
-      void trigger([...STEP_FIELDS[invalidStep]], { shouldFocus: false }).then(() => {
-        if (invalidPath) setFocus(invalidPath);
-      });
+      void trigger([...PRODUCT_WIZARD_STEP_FIELDS[invalidStep]], { shouldFocus: false }).then(
+        () => {
+          if (invalidPath) setFocus(invalidPath);
+        },
+      );
     }, 0);
   }
 
