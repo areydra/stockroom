@@ -66,4 +66,53 @@ describe("ModalDialog", () => {
 
     expect(onClose).not.toHaveBeenCalled();
   });
+
+  it("locks page scroll while open and restores it after closing", () => {
+    const { rerender } = render(
+      <ModalDialog
+        open
+        onClose={vi.fn()}
+        labelledBy="dialog-title"
+      >
+        <h2 id="dialog-title">Edit product</h2>
+      </ModalDialog>,
+    );
+
+    expect(document.documentElement.style.overflow).toBe("hidden");
+    expect(document.body.style.overflow).toBe("hidden");
+    expect(document.documentElement.style.overscrollBehavior).toBe("none");
+    expect(document.body.style.overscrollBehavior).toBe("none");
+
+    rerender(
+      <ModalDialog
+        open={false}
+        onClose={vi.fn()}
+        labelledBy="dialog-title"
+      >
+        <h2 id="dialog-title">Edit product</h2>
+      </ModalDialog>,
+    );
+
+    expect(document.documentElement.style.overflow).toBe("");
+    expect(document.body.style.overflow).toBe("");
+    expect(document.documentElement.style.overscrollBehavior).toBe("");
+    expect(document.body.style.overscrollBehavior).toBe("");
+  });
+
+  it("restores page scroll when unmounted while open", () => {
+    const { unmount } = render(
+      <ModalDialog
+        open
+        onClose={vi.fn()}
+        labelledBy="dialog-title"
+      >
+        <h2 id="dialog-title">Edit product</h2>
+      </ModalDialog>,
+    );
+
+    expect(document.body.style.overflow).toBe("hidden");
+    unmount();
+    expect(document.body.style.overflow).toBe("");
+    expect(document.documentElement.style.overflow).toBe("");
+  });
 });
