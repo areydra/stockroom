@@ -119,6 +119,98 @@ describe("productDraftSlice", () => {
     expect(productDraftReducer(completed, clearPendingCreate()).sessionLocalCreated).toBe(true);
     expect(productDraftReducer(completed, discardDraft()).sessionLocalCreated).toBe(true);
     expect(productDraftReducer(completed, queueCreate(PENDING)).sessionLocalCreated).toBe(true);
+
+    const afterSave = productDraftReducer(completed, saveDraft(DRAFT));
+    expect(afterSave.sessionLocalCreated).toBe(true);
+    expect(afterSave.savedDraft).toEqual(DRAFT);
+
+    const afterHydrateNull = productDraftReducer(afterSave, hydrateDraft(null));
+    expect(afterHydrateNull).toEqual({
+      savedDraft: null,
+      pendingCreate: null,
+      sessionLocalCreated: true,
+    });
+
+    const completedAgain = productDraftReducer(
+      stateWith({ savedDraft: DRAFT, pendingCreate: PENDING }),
+      completeCreate(),
+    );
+    expect(productDraftReducer(completedAgain, completeCreate())).toEqual(completedAgain);
+  });
+
+  it("clears or replaces the draft without disturbing the queued handoff or session flag", () => {
+    const base = stateWith({
+      savedDraft: DRAFT,
+      pendingCreate: PENDING,
+      sessionLocalCreated: true,
+    });
+
+    expect(productDraftReducer(base, hydrateDraft(null))).toEqual({
+      savedDraft: null,
+      pendingCreate: PENDING,
+      sessionLocalCreated: true,
+    });
+    expect(productDraftReducer(base, discardDraft())).toEqual({
+      savedDraft: null,
+      pendingCreate: PENDING,
+      sessionLocalCreated: true,
+    });
+
+    const saved = productDraftReducer(base, saveDraft({ ...DRAFT, currentStep: 4 }));
+    expect(saved.savedDraft?.currentStep).toBe(4);
+    expect(saved.pendingCreate).toEqual(PENDING);
+    expect(saved.sessionLocalCreated).toBe(true);
+
+    expect(productDraftReducer(base, clearPendingCreate())).toEqual({
+      savedDraft: DRAFT,
+      pendingCreate: null,
+      sessionLocalCreated: true,
+    });
+  });
+
+  it("queues a fresh handoff after clear and keeps the draft intact", () => {
+    const queued = productDraftReducer(stateWith({ savedDraft: DRAFT }), queueCreate(PENDING));
+    expect(queued.savedDraft).toEqual(DRAFT);
+
+    const cleared = productDraftReducer(queued, clearPendingCreate());
+    const next: PendingCreate = {
+      ...PENDING,
+      queuedAt: 1_700_000_100_000,
+      product: { ...PRODUCT, id: -2, sku: "SMA-PRO-SPE-002" },
+    };
+
+    expect(productDraftReducer(cleared, queueCreate(next))).toEqual({
+      savedDraft: DRAFT,
+      pendingCreate: next,
+      sessionLocalCreated: false,
+    });
+  });
+
+  it("does not mutate input state or payloads on any action", () => {
+    const base = stateWith({
+      savedDraft: DRAFT,
+      pendingCreate: PENDING,
+      sessionLocalCreated: true,
+    });
+    const baseSnapshot = structuredClone(base);
+
+    productDraftReducer(base, hydrateDraft(null));
+    productDraftReducer(base, saveDraft({ ...DRAFT, currentStep: 4 }));
+    productDraftReducer(base, discardDraft());
+    productDraftReducer(base, queueCreate({ ...PENDING, queuedAt: 1_700_000_200_000 }));
+    productDraftReducer(base, clearPendingCreate());
+    productDraftReducer(base, completeCreate());
+    expect(base).toEqual(baseSnapshot);
+
+    const payloadDraft = structuredClone(DRAFT);
+    const payloadSnapshot = structuredClone(payloadDraft);
+    const saved = productDraftReducer(initialProductDraftState, saveDraft(payloadDraft));
+    expect(payloadDraft).toEqual(payloadSnapshot);
+    expect(saved.savedDraft).toEqual(payloadDraft);
+
+    const first = productDraftReducer(stateWith({ savedDraft: DRAFT }), queueCreate(PENDING));
+    const second = productDraftReducer(stateWith({ savedDraft: DRAFT }), queueCreate(PENDING));
+    expect(second).toEqual(first);
   });
 
   it("exposes selectors for the draft, the pending handoff, and the trimmed title fallback", () => {

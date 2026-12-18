@@ -1,10 +1,15 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
+import { EMPTY_PRODUCT_FORM_VALUES } from "@/lib/product-wizard-defaults";
+
 import { setSearch } from "./filters-slice";
+import { completeCreate, discardDraft, saveDraft } from "./product-draft-slice";
 import { setViewMode } from "./ui-slice";
 
 import { makeStore } from "./index";
+
+import type { ProductDraft } from "./product-draft-slice";
 
 describe("store shape", () => {
   it("has exactly the filters, ui, draft and api slices with their documented initial state", () => {
@@ -40,6 +45,35 @@ describe("store shape", () => {
     expect(state.api.queries).toEqual({});
     expect(state.api.mutations).toEqual({});
     expect(Object.keys(state).sort()).toEqual(["api", "draft", "filters", "ui"]);
+  });
+
+  it("wires draft actions into the composed store without touching other slices", () => {
+    const store = makeStore();
+    const draft: ProductDraft = {
+      schemaVersion: 1,
+      values: { ...EMPTY_PRODUCT_FORM_VALUES, title: "Store Draft" },
+      currentStep: 2,
+      savedAt: "2026-12-18T00:00:00.000Z",
+    };
+
+    store.dispatch(saveDraft(draft));
+    store.dispatch(setSearch("phone"));
+    expect(store.getState().draft.savedDraft).toEqual(draft);
+    expect(store.getState().draft.sessionLocalCreated).toBe(false);
+
+    store.dispatch(completeCreate());
+    const state = store.getState();
+    expect(state.draft).toEqual({
+      savedDraft: null,
+      pendingCreate: null,
+      sessionLocalCreated: true,
+    });
+    expect(state.filters.search).toBe("phone");
+    expect(state.ui).toEqual({ viewMode: "table" });
+    expect(state.api.queries).toEqual({});
+
+    store.dispatch(discardDraft());
+    expect(store.getState().draft.sessionLocalCreated).toBe(true);
   });
 
   it("creates an independent store per call", () => {

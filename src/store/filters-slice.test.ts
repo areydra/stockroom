@@ -72,6 +72,8 @@ describe("filtersReducer", () => {
     expect(filtersReducer(populated, setPage(0))).toBe(populated);
     expect(filtersReducer(populated, setPage(-2))).toBe(populated);
     expect(filtersReducer(populated, setPage(1.5))).toBe(populated);
+    expect(filtersReducer(populated, setPage(Number.NaN))).toBe(populated);
+    expect(filtersReducer(populated, setPage(Number.POSITIVE_INFINITY))).toBe(populated);
   });
 
   it("clamps the page down only when it is above the allowed page", () => {
@@ -80,17 +82,50 @@ describe("filtersReducer", () => {
     expect(filtersReducer(lowerState, clampPage(3))).toBe(lowerState);
     expect(filtersReducer(populated, clampPage(0)).page).toBe(1);
     expect(filtersReducer(populated, clampPage(-5)).page).toBe(1);
+    expect(filtersReducer({ ...populated, page: 5 }, clampPage(3.9)).page).toBe(3);
+    const atMaxState: FiltersState = { ...populated, page: 3 };
+    expect(filtersReducer(atMaxState, clampPage(3))).toBe(atMaxState);
   });
 
-  it("clears every filter back to the initial state", () => {
-    expect(filtersReducer(populated, clearFilters())).toEqual(initial);
+  it("clears every filter inside a fresh state without mutating the previous state", () => {
+    const snapshot = structuredClone(populated);
+    const cleared = filtersReducer(populated, clearFilters());
+
+    expect(cleared).toEqual(initial);
+    expect(cleared).not.toBe(populated);
+
+    filtersReducer(populated, setSearch("tablet"));
+    filtersReducer(populated, setCategory("laptops"));
+    filtersReducer(populated, setSort("title_asc"));
+    filtersReducer(populated, setPage(4));
+    filtersReducer(populated, clampPage(1));
+    filtersReducer(populated, hydrateFromUrl({ ...initial }));
+    expect(populated).toEqual(snapshot);
   });
 
   it("hydrates from the URL when the values differ", () => {
     expect(filtersReducer(initial, hydrateFromUrl({ ...populated }))).toEqual(populated);
   });
 
-  it("is a no-op when hydrating values that already match", () => {
+  it("normalizes hydrated pages to whole numbers of at least 1", () => {
+    expect(
+      filtersReducer(
+        initial,
+        hydrateFromUrl({ search: "", category: null, sort: null, page: 3.9 }),
+      ),
+    ).toEqual({ ...initial, page: 3 });
+    expect(filtersReducer(initial, hydrateFromUrl({ ...populated, page: 0 }))).toEqual({
+      ...populated,
+      page: 1,
+    });
+    expect(filtersReducer(initial, hydrateFromUrl({ ...populated, page: -2 }))).toEqual({
+      ...populated,
+      page: 1,
+    });
+  });
+
+  it("replaces a populated state when hydrated values differ and ignores matching values", () => {
+    expect(filtersReducer(populated, hydrateFromUrl({ ...initial }))).toEqual(initial);
     expect(filtersReducer(populated, hydrateFromUrl({ ...populated }))).toBe(populated);
   });
 });
