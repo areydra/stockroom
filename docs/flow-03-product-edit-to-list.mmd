@@ -1,0 +1,86 @@
+sequenceDiagram
+  autonumber
+  actor Ops as Operator
+  participant UI as ProductsDirectory and EditProductDialog · React client
+  participant Mut as useProductMutations runtime · React
+  participant Cache as Product cache and RTK Query mutation · Redux
+  participant Edits as sessionEdits store · Redux Toolkit slice
+  participant API as DummyJSON REST API
+  participant Toast as Toast · local React queue
+
+  Ops->>UI: Open /products?page=1
+  UI->>Cache: Subscribe default getProducts limit 12 skip 0
+  Cache->>API: GET /products?limit=12&skip=0
+  API-->>Cache: Return 12 products and total 194
+  Cache-->>UI: Render table with Edit actions for server products 1 and 2
+  Note over UI,Cache: Edit dialog is cache-prefilled from row or cached detail and never calls GET /products/{id}
+
+  Ops->>UI: Click Edit Essence Mascara Lash Princess
+  UI-->>Ops: Open Edit product dialog prefilled from row with zero GET
+  Ops->>UI: Change title and base price then Continue Continue Review
+  UI->>UI: Validate each step with shared productWizardSchema
+  UI-->>Ops: Show Review with Save changes enabled
+  Ops->>UI: Click Save changes for product 1
+  UI->>UI: Validate whole form then close Edit dialog
+  UI->>Mut: Call updateProduct(product 1, request)
+  Mut->>Cache: markPending id 1 then optimistic patchProductUpdate
+  Note over Cache: Cached list entries containing id 1 swap in optimistic values
+  Cache-->>UI: Row shows Saving… and disables Edit and Delete controls
+  Mut->>Cache: Run useUpdateProductMutation with optimistic request
+  Cache->>Cache: queryFn drawMutationFailure with Math.random
+  alt Draw at or above 0.2
+    Cache->>API: PUT /products/1 with UpdateProductRequest
+    API-->>Cache: Return 200 with echoed id title price
+    Cache-->>Mut: Resolve update mutation
+    Mut->>Cache: clearPending id 1 and keep optimistic values
+    Mut->>Edits: Dispatch recordSessionEdit for product 1
+    Mut->>Toast: Enqueue Product updated with title and formatted price
+    UI-->>Ops: Show updated row Essence Mascara Lash Princess Glow at $14.99
+  else HTTP or network failure
+    API--xCache: Network or non-2xx error
+    Cache-->>Mut: Reject normalized ApiError
+    Mut->>Cache: patch.undo restores previous row values order and total
+    Mut->>Cache: clearPending id 1
+    Mut->>Toast: Enqueue Couldn't update product with Retry
+    UI-->>Ops: Row shows previous values again
+  end
+  Note over Cache,API: First attempt sent exactly one PUT
+
+  Ops->>UI: Click Edit Apple iPhone 15 Pro
+  UI-->>Ops: Open Edit product dialog prefilled from row with zero GET
+  Ops->>UI: Change title then Continue Continue Review and Save changes
+  UI->>UI: Validate and close dialog
+  UI->>Mut: Call updateProduct(product 2, request)
+  Mut->>Cache: markPending id 2 then optimistic patchProductUpdate
+  Cache-->>UI: Row shows Saving… and disables Edit and Delete controls
+  Mut->>Cache: Run useUpdateProductMutation with optimistic request
+  Cache->>Cache: queryFn drawMutationFailure below 0.2
+  Cache-->>Mut: Return simulated error without calling baseQuery
+  Note over Cache,API: Failed draw sends no HTTP request
+  Mut->>Cache: patch.undo restores previous values order total and controls
+  Mut->>Cache: clearPending id 2
+  Mut->>Toast: Enqueue Couldn't update product and Rolled back to the previous values with Retry
+  UI-->>Ops: Show Apple iPhone 15 Pro restored and error toast with Retry
+  Note over Cache,API: PUT count stays 1
+
+  Ops->>UI: Click Retry on the error toast
+  Toast->>Mut: Disable Retry action and call retryUpdate with fromRetry true
+  Mut->>Cache: markPending id 2 then re-apply optimistic patchProductUpdate
+  Cache-->>UI: Row shows Saving… again
+  Mut->>Cache: Repeat useUpdateProductMutation with fresh Math.random draw
+  alt Fresh draw at or above 0.2
+    Cache->>API: PUT /products/2 with same UpdateProductRequest
+    API-->>Cache: Return 200 with echoed id title price
+    Cache-->>Mut: Resolve retry mutation
+    Mut->>Cache: clearPending id 2
+    Mut->>Edits: Dispatch recordSessionEdit for product 2
+    Mut->>Toast: Dismiss error toast then enqueue Product updated
+    UI-->>Ops: Show updated row Apple iPhone 15 Pro Max and rest of list
+  else HTTP or network failure on retry
+    API--xCache: Network or non-2xx error
+    Cache-->>Mut: Reject normalized ApiError
+    Mut->>Cache: patch.undo restores product 2 values and total
+    Mut->>Toast: Dismiss error toast then enqueue Couldn't update product with Retry again
+  end
+  Note over Cache,API: Successful flow sent two PUTs total with one per confirmed edit
+  Note over UI,Cache: Session-local edits use simulateSessionMutation and never send PUT

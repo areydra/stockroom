@@ -1,0 +1,85 @@
+sequenceDiagram
+  autonumber
+  actor Ops as Operator
+  participant UI as ProductsDirectory and ConfirmDeleteDialog · React client
+  participant Mut as useProductMutations runtime · React
+  participant Cache as Product cache and RTK Query mutation · Redux
+  participant API as DummyJSON REST API
+  participant Toast as Toast · local React queue
+
+  Ops->>UI: Open /products?page=1
+  UI->>Cache: Subscribe default getProducts limit 12 skip 0
+  Cache->>API: GET /products?limit=12&skip=0
+  API-->>Cache: Return 12 products and total 194
+  Cache-->>UI: Render table with Delete actions for server products 1 and 2
+  Note over Cache,API: Delete flow updates cache optimistically and never refetches the list with GET
+
+  Ops->>UI: Click Delete Essence Mascara Lash Princess
+  UI-->>Ops: Open Delete product dialog with product title and retention copy
+  alt Operator cancels or presses Escape
+    Ops->>UI: Click Cancel or press Escape
+    UI-->>Ops: Close dialog with zero mutation and zero HTTP
+  else Operator confirms
+    Ops->>UI: Click Delete
+    UI->>UI: Close dialog and call handleConfirmDelete
+    UI->>Mut: Call deleteProduct(product 1)
+    Mut->>Cache: markPending id 1 then optimistic patchProductDelete
+    Note over Cache: Every cached list entry containing id 1 removes the row and decrements total
+    Cache-->>UI: Remove row optimistically and mark id 1 pending to guard duplicate attempts
+    Mut->>Cache: Run useDeleteProductMutation
+    Cache->>Cache: queryFn drawMutationFailure with Math.random
+    alt Draw at or above 0.2
+      Cache->>API: DELETE /products/1
+      API-->>Cache: Return 200 with echoed id and title
+      Cache-->>Mut: Resolve delete mutation
+      Mut->>Cache: clearPending id 1 and keep row removed
+      Mut->>Toast: Enqueue Product deleted with title removed from the directory
+      UI-->>Ops: Show row removed and success toast
+    else HTTP or network failure
+      API--xCache: Network or non-2xx error
+      Cache-->>Mut: Reject normalized ApiError
+      Mut->>Cache: patch.undo restores row order and total
+      Mut->>Cache: clearPending id 1
+      Mut->>Toast: Enqueue Couldn't delete product and Rolled back to the previous list with Retry
+      UI-->>Ops: Show row restored and error toast with Retry
+    end
+  end
+  Note over Cache,API: First confirmed delete sent exactly one DELETE with zero extra GET
+
+  Ops->>UI: Click Delete Apple iPhone 15 Pro
+  UI-->>Ops: Open Delete product dialog with Apple iPhone 15 Pro copy
+  Ops->>UI: Click Delete
+  UI->>UI: Close dialog and call handleConfirmDelete
+  UI->>Mut: Call deleteProduct(product 2)
+  Mut->>Cache: markPending id 2 then optimistic patchProductDelete
+  Cache-->>UI: Remove row optimistically and mark id 2 pending to guard duplicate attempts
+  Mut->>Cache: Run useDeleteProductMutation
+  Cache->>Cache: queryFn drawMutationFailure below 0.2
+  Cache-->>Mut: Return simulated error without calling baseQuery
+  Note over Cache,API: Failed draw sends no DELETE request
+  Mut->>Cache: patch.undo restores row order total and controls
+  Mut->>Cache: clearPending id 2
+  Mut->>Toast: Enqueue Couldn't delete product and Rolled back to the previous list with Retry
+  UI-->>Ops: Show Apple iPhone 15 Pro restored and error toast with Retry
+  Note over Cache,API: DELETE count stays 1
+
+  Ops->>UI: Click Retry on the error toast
+  Toast->>Mut: Disable Retry action and call retryDelete with fromRetry true
+  Mut->>Cache: markPending id 2 then re-apply optimistic patchProductDelete
+  Cache-->>UI: Remove row optimistically again and mark id 2 pending
+  Mut->>Cache: Repeat useDeleteProductMutation with fresh Math.random draw
+  alt Fresh draw at or above 0.2
+    Cache->>API: DELETE /products/2
+    API-->>Cache: Return 200 with echoed id and title
+    Cache-->>Mut: Resolve retry mutation
+    Mut->>Cache: clearPending id 2
+    Mut->>Toast: Dismiss error toast then enqueue Product deleted
+    UI-->>Ops: Show both rows removed and Product deleted success toast
+  else HTTP or network failure on retry
+    API--xCache: Network or non-2xx error
+    Cache-->>Mut: Reject normalized ApiError
+    Mut->>Cache: patch.undo restores product 2 row and total
+    Mut->>Toast: Dismiss error toast then enqueue Couldn't delete product with Retry again
+  end
+  Note over Cache,API: Final flow sent two DELETEs total with one per confirmed delete and GET count unchanged
+  Note over UI,Cache: Session-local deletes use simulateSessionMutation and never send DELETE

@@ -1,0 +1,161 @@
+sequenceDiagram
+  autonumber
+  actor Ops as Operator
+  participant List as ProductsDirectory · React client
+  participant Wizard as New product page · React Hook Form client
+  participant Draft as Draft store · Redux Toolkit draft slice
+  participant Browser as Saved draft · localStorage v1
+  participant Cache as Product cache · RTK Query in Redux
+  participant API as DummyJSON REST API
+  participant Toast as Toast · local React queue
+
+  Ops->>List: Open /products?page=1
+  List->>Cache: Subscribe default getProducts limit 12 skip 0 and categories
+  Cache->>API: GET /products?limit=12&skip=0
+  API-->>Cache: Return 12 products and total 194
+  Cache-->>List: Render table with monogram rows and range 1–12 of 194
+  Ops->>List: Click Topbar New product link
+  List->>Wizard: Navigate to /products/new
+
+  Wizard-->>Ops: Show New product header and NewProductPageSkeleton while draft is read
+  Wizard->>Browser: Read localStorage key stockroom.product-draft.v1
+  Wizard->>Wizard: Validate stored draft with productDraftStorageSchema
+  Wizard->>Cache: Subscribe categories and priming getProducts limit 12 skip 0
+  alt Cache empty or stale for default first page
+    Cache->>API: GET /products?limit=12&skip=0
+    API-->>Cache: Return 12 products and total 194
+  else Cache fresh
+    Cache-->>Wizard: Return cached default page with no new GET
+  end
+  alt No draft invalid draft wrong schemaVersion or schema failure
+    Wizard->>Browser: Remove draft key if present
+    Wizard->>Draft: Dispatch hydrateDraft(null)
+    Wizard-->>Ops: Show blank Step 1 with zero variations
+  else Valid saved draft found
+    Wizard->>Draft: Dispatch hydrateDraft(storedDraft)
+    Wizard-->>Ops: Prefill form behind scrim and open ResumeDraftDialog
+    alt Operator clicks Resume
+      Wizard-->>Ops: Close dialog and focus restored step field
+    else Operator clicks Discard
+      Wizard->>Draft: Dispatch discardDraft
+      Wizard->>Browser: Remove saved draft key
+      Wizard-->>Ops: Blank Step 1 with focus on Product title
+    end
+  end
+  Note over Wizard,Browser: Every form value change or step change autosaves draft through Draft slice and localStorage
+
+  Ops->>Wizard: Type title Al and description Too short then click Continue
+  Wizard->>Wizard: Validate Step 1 Basic info with productWizardSchema
+  Wizard-->>Ops: Show inline title brand category description errors with aria-invalid
+  Note over Wizard: No step change and no API call. Focus moves to first invalid field
+  Ops->>Wizard: Fill Aurora Desk Lamp Lume Home Decoration and valid description then click Continue
+  Wizard->>Draft: Dispatch saveDraft with current step 2
+  Wizard->>Browser: Write localStorage draft
+  Wizard-->>Ops: Show Step 2 Pricing and stock
+
+  Ops->>Wizard: Fill Step 2 with price 0 stock 1.5 discount 120 and SKU-1 then click Continue
+  Wizard->>Wizard: Validate Step 2 fields and variation row
+  Wizard-->>Ops: Show inline price stock discount and Use SKU-XXX-0000 errors
+  Note over Wizard: Variations duplicate and pattern checks run on trimmed SKU codes and step does not advance
+  Ops->>Wizard: Fix price stock discount and SKU to SKU-RED-1001 then click Continue
+  Wizard->>Draft: Dispatch saveDraft with current step 3
+  Wizard->>Browser: Write localStorage draft
+  Wizard-->>Ops: Show Step 3 Shipping fields
+
+  Ops->>Wizard: Check Requires special fragile handling with weight width height depth 0 and short notes then click Review
+  Wizard->>Wizard: Validate Step 3 conditional handling fields
+  Wizard-->>Ops: Show inline weight width height depth hazardous disclaimer and notes errors
+  Note over Wizard: Conditional fragile handling fields are required only when requiresSpecialHandling is true
+  Ops->>Wizard: Fix shipping values check disclaimer add notes and click Review
+  Wizard->>Draft: Dispatch saveDraft with current step 4
+  Wizard->>Browser: Write localStorage draft
+  Wizard-->>Ops: Show shared all-field Review with Save product enabled
+
+  Ops->>Wizard: Click Save product
+  Wizard->>Wizard: productWizardSchema.isValidSync checks whole form
+  alt Whole form invalid
+    Wizard-->>Ops: Jump to first invalid step and keep the draft
+  else Priming failed
+    Wizard-->>Ops: Keep Save disabled and show Couldn't load the directory with Retry
+  else Valid and priming succeeded
+    Wizard->>Draft: Dispatch saveDraft with current step 4 and savedAt
+    Wizard->>Browser: Write localStorage key stockroom.product-draft.v1
+    Wizard->>Wizard: Build CreateProductRequest and session Product with CAT-BRD-TITLE-NNN SKU
+    Wizard->>Draft: Dispatch queueCreate with product request and queuedAt
+    Wizard->>List: Navigate to /products?page=1 with router.push
+  end
+
+  List->>List: useLayoutEffect sees unexpired pendingCreate on /products
+  List->>Cache: patchProductCreate prepends Aurora Desk Lamp and raises total to 195
+  List->>Draft: Dispatch clearPendingCreate and register create attempt
+  List->>List: markPending id and show new row with Saving badge and disabled actions
+  List->>Cache: Run useCreateProductMutation with request
+  Cache->>Cache: queryFn drawMutationFailure with Math.random
+  alt Draw at or above 0.2
+    Cache->>API: POST /products/add with CreateProductRequest
+    API-->>Cache: Return 201 with echoed id 195 and partial fields
+    Cache-->>List: Resolve create mutation using response text
+    List->>Draft: Dispatch completeCreate clearing draft pending and setting sessionLocalCreated
+    List->>Browser: clearProductDraft removes localStorage key
+    List->>Toast: Enqueue Product created with Aurora Desk Lamp added to the directory
+    List-->>Ops: Show row Aurora Desk Lamp enabled with range 1–12 of 195
+  else Simulated failure draw below 0.2
+    Cache-->>List: Return simulated error without calling baseQuery
+    Note over Cache,API: Failed draw sends no POST request
+    List->>Cache: patch.undo removes row and restores total 194
+    List->>Draft: Dispatch clearPendingCreate is already done and draft stays saved
+    List->>Toast: Enqueue Couldn't create product with draft still saved and Retry
+  else HTTP or network failure
+    API--xCache: Network or non-2xx error
+    Cache-->>List: Reject normalized ApiError
+    List->>Cache: patch.undo removes row and restores total 194
+    List->>Toast: Enqueue Couldn't create product with draft still saved and Retry
+  end
+  Note over List,Draft: sessionLocalCreated enables the full-list overlay in search category and sort queries
+
+  Ops->>List: Click Topbar New product link again from the list
+  List->>Wizard: Navigate to /products/new
+  Wizard->>Browser: Read localStorage key which is null after successful create
+  Wizard->>Draft: Dispatch hydrateDraft(null)
+  Wizard-->>Ops: Show blank Step 1 with empty variations
+  Ops->>Wizard: Fill all four valid steps for Nimbus Table Clock and click Save product
+  Wizard->>Draft: Dispatch saveDraft current step 4
+  Wizard->>Browser: Write localStorage key stockroom.product-draft.v1
+  Wizard->>Draft: Dispatch queueCreate for Nimbus Table Clock
+  Wizard->>List: Navigate to /products?page=1
+
+  List->>Cache: patchProductCreate prepends Nimbus Table Clock and raises total to 196
+  List->>Draft: Dispatch clearPendingCreate and register create attempt
+  List->>List: markPending id and show new row with Saving badge and disabled actions
+  List->>Cache: Run useCreateProductMutation with request
+  Cache->>Cache: queryFn drawMutationFailure below 0.2
+  Cache-->>List: Return simulated error without POST
+  Note over Cache,API: Failed draw keeps POST count at 1 from the first create
+  List->>Cache: patch.undo removes row and restores total 195
+  List->>Draft: Draft remains saved and pending create clears
+  List->>Toast: Enqueue Couldn't create product with Your draft is still saved in this tab Try again and Retry
+  List-->>Ops: Show list with range 1–12 of 195 and no Nimbus Table Clock row
+  List->>Browser: localStorage key stockroom.product-draft.v1 still holds Nimbus draft
+
+  Ops->>List: Click Retry on the error toast
+  Toast->>List: Disable Retry action and repeat create attempt with fromRetry true
+  List->>Cache: patchProductCreate re-applies Nimbus row and raises total to 196
+  List->>List: markPending id and show Saving badge again
+  List->>Cache: Repeat useCreateProductMutation with fresh Math.random draw
+  alt Fresh draw at or above 0.2
+    Cache->>API: POST /products/add with same CreateProductRequest
+    API-->>Cache: Return 201 with echoed id 195 and partial fields
+    Cache-->>List: Resolve retry mutation
+    List->>Draft: Dispatch completeCreate clears draft and pending
+    List->>Browser: clearProductDraft removes localStorage key
+    List->>Toast: Dismiss error toast then enqueue Product created for Nimbus Table Clock
+    List-->>Ops: Show Nimbus row enabled with range 1–12 of 196
+  else HTTP or network failure on retry
+    API--xCache: Network or non-2xx error
+    Cache-->>List: Reject normalized ApiError
+    List->>Cache: patch.undo removes Nimbus row and restores total 195
+    List->>Toast: Dismiss error toast then enqueue Couldn't create product with Retry again
+  end
+  Note over List,API: Final flow sent two POST requests total with one per confirmed create
+  Note over List,Draft: Expired or off-directory pendingCreate silently clears with zero patches and zero POST
+  Note over Browser: Draft key persisted through failed create and was removed only after retry success

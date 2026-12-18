@@ -1,0 +1,94 @@
+sequenceDiagram
+  autonumber
+  actor Ops as Operator
+  participant UI as ProductsDirectory and ProductPreviewDialog · React client
+  participant Log as API Network Log overlay · recording harness
+  participant Cache as Product cache · RTK Query in Redux
+  participant Edits as sessionEdits store · Redux Toolkit slice
+  participant API as DummyJSON REST API
+  participant Toast as Toast · local React queue
+
+  Ops->>UI: Open /products?page=1
+  UI->>Cache: Subscribe default getProducts limit 12 skip 0
+  Cache->>API: GET /products?limit=12&skip=0
+  API-->>Cache: Return 12 products and total 194
+  Cache-->>UI: Render table rows for Essence Mascara Lash Princess and Apple iPhone 15 Pro
+  Log-->>Ops: Show Detail GETs: 0 with list GET only
+  Note over Cache,API: List transformation never calls getProduct detail endpoints
+
+  Ops->>UI: Click View Essence Mascara Lash Princess
+  UI->>Cache: Select getProduct detail entry for id 1
+  alt Detail cache miss
+    UI-->>Ops: Open Product preview dialog with aria-busy review skeleton
+    UI->>Cache: Trigger lazy getProduct(1, preferCacheValue)
+    Cache->>API: GET /products/1
+    Log-->>Ops: Log GET /products/1 and increment Detail GETs: 1
+    API-->>Cache: Return product detail id 1
+    Cache-->>UI: Store fulfilled getProduct detail entry
+    UI->>Edits: Read selectSessionEdit(1) which is null
+    UI-->>Ops: Replace skeleton with shared all-field review sections
+  else Detail cache hit
+    Cache-->>UI: Return fulfilled detail with zero HTTP and no skeleton
+    UI-->>Ops: Show cached review sections immediately
+  end
+  Ops->>UI: Click Close product preview
+  UI-->>Ops: Animate close and restore focus to View action
+
+  Ops->>UI: Click View Essence Mascara Lash Princess again
+  UI->>Cache: Select getProduct detail entry for id 1
+  Cache-->>UI: Return cached fulfilled detail with zero HTTP and no skeleton
+  UI->>Edits: Merge session edit overlay for id 1 which is null
+  UI-->>Ops: Show Product preview dialog immediately
+  Note over Log,API: Detail GETs stays 1
+
+  Ops->>UI: Close preview then click Edit Essence Mascara Lash Princess
+  UI-->>Ops: Open Edit product dialog cache-prefilled from row with zero detail GET
+  UI->>UI: Validate product changes through steps and show Review
+  Ops->>UI: Click Save changes
+  UI->>UI: Validate shared wizard schema and close edit dialog
+  UI->>Cache: markPending id 1 and optimistic patchProductUpdate
+  Note over Cache,Edits: Existing getProduct(1) detail entry is patched with updated values
+  UI->>API: PUT /products/1 with optimistic payload
+  API-->>UI: Return 200 with echoed id title and price
+  UI->>Cache: Clear pending and keep optimistic list and detail values
+  UI->>Edits: Dispatch recordSessionEdit(updated product id 1)
+  UI->>Toast: Enqueue Product updated toast
+  UI-->>Ops: Show updated row Essence Mascara Lash Princess Glow
+
+  Ops->>UI: Click View Essence Mascara Lash Princess Glow
+  UI->>Cache: Select getProduct detail entry for id 1
+  Cache-->>UI: Return patched detail with zero HTTP and no skeleton
+  UI->>Edits: Merge session edit overlay for id 1
+  UI-->>Ops: Show updated preview with Detail GETs still 1
+  Ops->>UI: Close product preview
+
+  Ops->>UI: Click Edit Apple iPhone 15 Pro
+  UI-->>Ops: Open Edit product dialog cache-prefilled from row with zero GET
+  Ops->>UI: Save changes with Apple iPhone 15 Pro Max
+  UI->>Cache: markPending id 2 and optimistic patchProductUpdate list entries
+  Note over Cache: getProduct(2) detail entry is absent so edit save never seeds it
+  UI->>API: PUT /products/2 with optimistic payload
+  API-->>UI: Return 200 with echoed id title and price
+  UI->>Cache: Clear pending and keep optimistic list values
+  UI->>Edits: Dispatch recordSessionEdit(updated product id 2)
+  UI->>Toast: Enqueue Product updated toast
+  UI-->>Ops: Show updated row Apple iPhone 15 Pro Max
+
+  Ops->>UI: Click View Apple iPhone 15 Pro Max
+  UI->>Cache: Select getProduct detail entry for id 2
+  alt Detail cache miss for product 2
+    UI-->>Ops: Open preview dialog with aria-busy review skeleton
+    UI->>Cache: Trigger lazy getProduct(2, preferCacheValue)
+    Cache->>API: GET /products/2
+    Log-->>Ops: Log GET /products/2 and increment Detail GETs: 2
+    API-->>Cache: Return fresh server detail id 2
+    Cache-->>UI: Store fulfilled getProduct detail entry
+    UI->>Edits: Merge sessionEdits overlay for id 2 over fresh server detail
+    UI-->>Ops: Show updated preview Apple iPhone 15 Pro Max with Detail GETs: 2
+  else Detail request fails
+    API--xCache: Network or HTTP error
+    UI-->>Ops: Close preview and enqueue Couldn't load product toast with Retry
+  end
+  Note over UI,API: Two detail GETs total and exactly one per viewed product
+  Note over UI,Edits: Closing while loading increments the request id and ignores late responses
+  Note over Edits: sessionEdits resets on reload while edit cache overlays live in memory

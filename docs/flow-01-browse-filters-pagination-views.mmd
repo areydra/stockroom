@@ -1,0 +1,115 @@
+sequenceDiagram
+  autonumber
+  actor Ops as Operator
+  participant UI as ProductsDirectory and toolbar · React client
+  participant Filters as Filters store · Redux Toolkit filters slice
+  participant URL as URL mirror · Next.js App Router router
+  participant Cache as Product cache · RTK Query in Redux
+  participant API as DummyJSON REST API
+
+  Ops->>UI: Open /products?page=1
+  UI->>Filters: Hydrate sanitised URL values via hydrateFromUrl
+  Filters->>URL: Mirror canonical /products?page=1 with router.replace
+  UI->>Cache: Subscribe categories query and buildQueryPlan(filters) list query
+  Cache->>API: GET /products/categories
+  API-->>Cache: Return 24 categories
+  Cache->>API: GET /products with limit 12 and skip 0
+  Cache-->>UI: Show twelve skeleton rows while fetching
+  alt List success with items
+    API-->>Cache: Return 12 products and total 194
+    Cache-->>UI: Fulfil default getProducts entry
+    UI-->>Ops: Render table with monogram rows and range 1–12 of 194
+  else List request fails
+    API--xCache: Network or HTTP error
+    Cache-->>UI: Return query error state
+    UI-->>Ops: Show ProductsErrorState with Retry keeping filters and URL
+  end
+
+  Ops->>UI: Type phone in Search products
+  UI->>UI: Debounce local draft for 300 ms without Redux or API calls
+  UI->>Filters: Dispatch setSearch(phone) which sets page 1
+  Filters->>URL: Push /products?search=phone&page=1
+  Filters->>Cache: Re-key query plan for search-only default sort
+  Cache->>API: GET /products/search?q=phone&limit=12&skip=0
+  API-->>Cache: Return matching products page
+  Cache-->>UI: Render Phone Tripod Stand and the matching range
+  UI-->>Ops: Show search results
+
+  Ops->>UI: Choose Mobile Accessories category
+  UI->>Filters: Dispatch setCategory(mobile-accessories) which sets page 1
+  Filters->>URL: Push /products?search=phone&category=mobile-accessories&page=1
+  Filters->>Cache: Re-key plan to searchProducts limit 0 client mode
+  Cache->>API: GET /products/search?q=phone&limit=0
+  API-->>Cache: Return full search set
+  Cache-->>UI: Apply client category filter and client pagination
+  UI-->>Ops: Show mobile-accessories phone results
+
+  Ops->>UI: Choose Price low to high sort
+  UI->>Filters: Dispatch setSort(price_asc) keeping page 1
+  Filters->>URL: Push canonical URL with sort=price_asc
+  Filters->>Cache: Re-key plan with same searchProducts q=phone limit=0 args
+  Cache-->>UI: Cache hit for search set with no new detail GET
+  UI-->>Ops: Apply clientSort price ascending and client pagination
+
+  Ops->>UI: Click Clear search
+  UI->>Filters: Dispatch setSearch(empty) which sets page 1
+  Filters->>URL: Push /products?category=mobile-accessories&sort=price_asc&page=1
+  Filters->>Cache: Re-key plan to getProductsByCategory client mode
+  Cache->>API: GET /products/category/mobile-accessories?limit=0
+  API-->>Cache: Return full category set
+  Cache-->>UI: Apply clientSort price ascending and client pagination
+  UI-->>Ops: Show category results with range
+
+  Ops->>UI: Choose Default sort
+  UI->>Filters: Dispatch setSort(null) keeping page 1
+  Filters->>URL: Push /products?category=mobile-accessories&page=1
+  Filters->>Cache: Re-key plan to getProductsByCategory server mode
+  Cache-->>UI: Subscribe category limit 12 skip 0
+  Cache->>API: GET /products/category/mobile-accessories?limit=12&skip=0
+  API-->>Cache: Return first category page
+  Cache-->>UI: Render category results with range
+  UI-->>Ops: Show default-sorted category page
+
+  Ops->>UI: Choose All categories
+  UI->>Filters: Dispatch setCategory(null) which sets page 1
+  Filters->>URL: Push /products?page=1
+  Filters->>Cache: Re-key plan to getProducts limit 12 skip 0
+  Cache-->>UI: Cache hit for default first page with no new request
+  UI-->>Ops: Show 1–12 of 194 again
+
+  Ops->>UI: Choose Price low to high sort
+  UI->>Filters: Dispatch setSort(price_asc) keeping page 1
+  Filters->>URL: Push /products?sort=price_asc&page=1
+  Filters->>Cache: Re-key plan to sort-only getProducts server mode
+  Cache->>API: GET /products?limit=12&skip=0&sortBy=price&order=asc
+  API-->>Cache: Return first sorted page
+  Cache-->>UI: Render sorted rows
+  UI-->>Ops: Show sorted first page
+
+  Ops->>UI: Click Next page
+  UI->>Filters: Dispatch setPage(2)
+  Filters->>URL: Push /products?sort=price_asc&page=2
+  Filters->>Cache: Re-key skip to 12
+  Cache->>API: GET /products?limit=12&skip=12&sortBy=price&order=asc
+  API-->>Cache: Return second sorted page
+  Cache-->>UI: Render rows with range 13–24 of 194
+  UI-->>Ops: Show page 2
+
+  Ops->>UI: Click page 3
+  UI->>Filters: Dispatch setPage(3)
+  Filters->>URL: Push /products?sort=price_asc&page=3
+  Filters->>Cache: Re-key skip to 24
+  Cache->>API: GET /products?limit=12&skip=24&sortBy=price&order=asc
+  API-->>Cache: Return third sorted page
+  Cache-->>UI: Render rows with range 25–36 of 194
+  UI-->>Ops: Show page 3
+
+  Ops->>UI: Click Cards view
+  UI->>UI: Dispatch setViewMode(cards) on ui slice
+  UI-->>Ops: Render product card grid list with same page 3 rows
+  Note over UI,Filters: View mode stays outside URL and RTK Query cache
+
+  Ops->>UI: Click Table view
+  UI->>UI: Dispatch setViewMode(table) on ui slice
+  UI-->>Ops: Render table again with range 25–36 of 194 and URL page=3
+  Note over Cache,API: No API request runs for either view toggle
