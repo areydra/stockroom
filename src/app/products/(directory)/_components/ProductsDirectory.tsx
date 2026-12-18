@@ -8,17 +8,22 @@ import { PENDING_CREATE_MAX_AGE_MS } from "@/constants/inventory";
 import { patchProductCreate } from "@/store/api/cache-patch";
 import { selectFilters } from "@/store/filters-slice";
 import { clearPendingCreate, selectPendingCreate } from "@/store/product-draft-slice";
+import { selectSessionEdit } from "@/store/session-edits-slice";
 import { useAppDispatch, useAppSelector, useAppStore } from "@/store/typed-hooks";
 import { selectViewMode } from "@/store/ui-slice";
 import type { Product, UpdateProductRequest } from "@/types/product.types";
 
 import { useProductMutations } from "../_hooks/use-product-mutations";
+import { useProductPreview } from "../_hooks/use-product-preview";
 import { useProductsQueryParams } from "../_hooks/use-products-query-params";
 import { buildQueryPlan } from "../_lib/query-plan";
 import { INITIAL_DIRECTORY_META } from "../_lib/results-state";
+import { isSessionLocalProduct } from "../_lib/session-overlay";
+import { mergeSessionPreviewProduct } from "../_lib/session-preview";
 
 import { ConfirmDeleteDialog } from "./ConfirmDeleteDialog";
 import { EditProductDialog } from "./EditProductDialog";
+import { ProductPreviewDialog } from "./ProductPreviewDialog";
 import { ProductsListSkeleton } from "./ProductsListSkeleton";
 import { ProductsPagination } from "./ProductsPagination";
 import { ProductsResults } from "./ProductsResults";
@@ -31,9 +36,14 @@ import type { DirectoryMeta } from "../_lib/results-state";
 export function ProductsDirectory() {
   const [meta, setMeta] = useState<DirectoryMeta>(INITIAL_DIRECTORY_META);
   const [editTarget, setEditTarget] = useState<Product | null>(null);
+  const [previewState, setPreviewState] = useState<{
+    product: Product;
+    loading: boolean;
+  } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
   const [createAttempts, setCreateAttempts] = useState<CreateProductAttempt[]>([]);
   const restoreFocusRef = useRef<HTMLButtonElement | null>(null);
+  const previewRequestRef = useRef(0);
   const consumedCreateIdsRef = useRef<Set<number>>(new Set());
   const startedCreateIdsRef = useRef<Set<number>>(new Set());
   const pathname = usePathname();
@@ -42,6 +52,7 @@ export function ProductsDirectory() {
   const pendingCreate = useAppSelector(selectPendingCreate);
   const { pendingProductIds, toast, updateProduct, deleteProduct, createProduct } =
     useProductMutations();
+  const { getCachedPreviewProduct, fetchPreviewProduct } = useProductPreview();
   const filters = useAppSelector(selectFilters);
   const viewMode = useAppSelector(selectViewMode);
   const plan = buildQueryPlan(filters);
@@ -88,7 +99,7 @@ export function ProductsDirectory() {
 
   useEffect(
     function restoreActionFocus() {
-      if (editTarget !== null || deleteTarget !== null) return;
+      if (editTarget !== null || previewState !== null || deleteTarget !== null) return;
       const trigger = restoreFocusRef.current;
       if (!trigger) return;
       restoreFocusRef.current = null;
@@ -106,21 +117,72 @@ export function ProductsDirectory() {
 
       document.querySelector<HTMLElement>("h1")?.focus();
     },
-    [editTarget, deleteTarget],
+    [editTarget, previewState, deleteTarget],
   );
 
+  function handlePreviewProduct(product: Product, trigger: HTMLButtonElement) {
+    restoreFocusRef.current = trigger;
+    const requestId = previewRequestRef.current + 1;
+    previewRequestRef.current = requestId;
+    if (isSessionLocalProduct(product)) {
+      setPreviewState({ product, loading: false });
+      return;
+    }
+    const cachedProduct = getCachedPreviewProduct(product);
+    if (cachedProduct) {
+      setPreviewState({
+        product: mergeSessionPreviewProduct(
+          cachedProduct,
+          selectSessionEdit(store.getState(), product.id),
+        ),
+        loading: false,
+      });
+      return;
+    }
+    setPreviewState({ product, loading: true });
+    void fetchPreviewProduct(product)
+      .then((freshProduct) => {
+        if (previewRequestRef.current !== requestId) return;
+        setPreviewState({
+          product: mergeSessionPreviewProduct(
+            freshProduct,
+            selectSessionEdit(store.getState(), product.id),
+          ),
+          loading: false,
+        });
+      })
+      .catch(() => {
+        if (previewRequestRef.current !== requestId) return;
+        setPreviewState(null);
+        toast.enqueue({
+          tone: "error",
+          title: "Couldn't load product",
+          body: "Check your connection and try again.",
+          actionLabel: "Retry",
+          onAction: () => handlePreviewProduct(product, trigger),
+        });
+      });
+  }
+
   function handleEditProduct(product: Product, trigger: HTMLButtonElement) {
+    previewRequestRef.current += 1;
     restoreFocusRef.current = trigger;
     setEditTarget(product);
   }
 
   function handleDeleteProduct(product: Product, trigger: HTMLButtonElement) {
+    previewRequestRef.current += 1;
     restoreFocusRef.current = trigger;
     setDeleteTarget(product);
   }
 
   function handleCloseEdit() {
     setEditTarget(null);
+  }
+
+  function handleClosePreview() {
+    previewRequestRef.current += 1;
+    setPreviewState(null);
   }
 
   function handleSaveEdit(request: UpdateProductRequest) {
@@ -148,6 +210,7 @@ export function ProductsDirectory() {
             filters={filters}
             viewMode={viewMode}
             onMeta={setMeta}
+            onPreviewProduct={handlePreviewProduct}
             onEditProduct={handleEditProduct}
             onDeleteProduct={handleDeleteProduct}
             pendingProductIds={pendingProductIds}
@@ -168,6 +231,13 @@ export function ProductsDirectory() {
           product={editTarget}
           onClose={handleCloseEdit}
           onSave={handleSaveEdit}
+        />
+      ) : null}
+      {previewState ? (
+        <ProductPreviewDialog
+          product={previewState.product}
+          loading={previewState.loading}
+          onClose={handleClosePreview}
         />
       ) : null}
       {deleteTarget ? (

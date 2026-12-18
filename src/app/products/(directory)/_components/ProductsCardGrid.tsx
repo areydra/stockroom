@@ -6,6 +6,7 @@ import { ProductCard } from "./ProductCard";
 export type ProductsCardGridProps = {
   products: readonly Product[];
   categories: readonly Category[] | undefined;
+  onPreviewProduct: (product: Product, trigger: HTMLButtonElement) => void;
   onEditProduct: (product: Product, trigger: HTMLButtonElement) => void;
   onDeleteProduct: (product: Product, trigger: HTMLButtonElement) => void;
   pendingProductIds?: ReadonlySet<number>;
@@ -14,6 +15,7 @@ export type ProductsCardGridProps = {
 export function ProductsCardGrid({
   products,
   categories,
+  onPreviewProduct,
   onEditProduct,
   onDeleteProduct,
   pendingProductIds,
@@ -28,6 +30,7 @@ export function ProductsCardGrid({
           key={product.id}
           product={product}
           categoryLabel={getCategoryLabel(product.category, categories)}
+          onPreview={onPreviewProduct}
           onEdit={onEditProduct}
           onDelete={onDeleteProduct}
           pending={pendingProductIds?.has(product.id) ?? false}

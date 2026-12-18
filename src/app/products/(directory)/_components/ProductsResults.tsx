@@ -22,6 +22,7 @@ export type ProductsResultsProps = {
   filters: FiltersState;
   viewMode: ViewMode;
   onMeta: Dispatch<SetStateAction<DirectoryMeta>>;
+  onPreviewProduct: (product: Product, trigger: HTMLButtonElement) => void;
   onEditProduct: (product: Product, trigger: HTMLButtonElement) => void;
   onDeleteProduct: (product: Product, trigger: HTMLButtonElement) => void;
   pendingProductIds?: ReadonlySet<number>;
@@ -32,6 +33,7 @@ export function ProductsResults({
   filters,
   viewMode,
   onMeta,
+  onPreviewProduct,
   onEditProduct,
   onDeleteProduct,
   pendingProductIds,
@@ -54,6 +56,7 @@ export function ProductsResults({
         <ProductsCardGrid
           products={visibleProducts}
           categories={categories}
+          onPreviewProduct={onPreviewProduct}
           onEditProduct={onEditProduct}
           onDeleteProduct={onDeleteProduct}
           pendingProductIds={pendingProductIds}
@@ -62,6 +65,7 @@ export function ProductsResults({
         <ProductsTable
           products={visibleProducts}
           categories={categories}
+          onPreviewProduct={onPreviewProduct}
           onEditProduct={onEditProduct}
           onDeleteProduct={onDeleteProduct}
           pendingProductIds={pendingProductIds}

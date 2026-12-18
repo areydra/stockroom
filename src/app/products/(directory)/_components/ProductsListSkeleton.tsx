@@ -42,12 +42,12 @@ export function ProductsListSkeleton({ viewMode = "table" }: ProductsListSkeleto
       <div className="hidden overflow-hidden rounded-16 bg-white shadow-sm md:block">
         <table className="w-full table-fixed border-collapse">
           <colgroup>
-            <col className="w-[35.5%] lg:w-[39%]" />
-            <col className="w-[15.5%] lg:w-[21%]" />
-            <col className="w-[13%] lg:w-[11%]" />
-            <col className="w-[7%] lg:w-[9.7%]" />
-            <col className="w-[16.3%] lg:w-[10%]" />
-            <col className="w-[12.7%] lg:w-[9.3%]" />
+            <col className="w-[31%] lg:w-[34.5%]" />
+            <col className="w-[12%] lg:w-[17%]" />
+            <col className="w-[12.5%] lg:w-[11.5%]" />
+            <col className="w-[6.5%] lg:w-[8%]" />
+            <col className="w-[16.5%] lg:w-[14%]" />
+            <col className="w-[21.5%] lg:w-[15%]" />
           </colgroup>
           <ProductsTableHead />
           <tbody>

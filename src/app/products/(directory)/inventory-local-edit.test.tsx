@@ -64,6 +64,15 @@ async function openEditFor(title: string) {
   return { trigger, dialog };
 }
 
+async function openPreviewFor(title: string) {
+  const previewButtons = await screen.findAllByRole("button", { name: `View ${title}` });
+  const trigger = previewButtons[0];
+  if (!trigger) throw new Error(`Missing preview button for ${title}`);
+  fireEvent.click(trigger);
+  const dialog = await screen.findByRole("dialog", { name: "Product preview" });
+  return { trigger, dialog };
+}
+
 async function advanceFromStepOne(): Promise<void> {
   fireEvent.click(screen.getByRole("button", { name: "Continue" }));
   await screen.findByLabelText("Base price");
@@ -209,6 +218,28 @@ describe("products route integration: local edit flows", () => {
     await waitFor(() =>
       expect(screen.queryByRole("dialog", { name: "Edit product" })).not.toBeInTheDocument(),
     );
+  });
+
+  it("previews a created session product from cache without any GET", async () => {
+    const store = await seedSessionStore();
+    renderWithStore(<ProductsPage />, { store });
+    await screen.findAllByText("Session Glow Lamp");
+    const requestsBefore = getRequestRecords().length;
+
+    const { trigger, dialog } = await openPreviewFor("Session Glow Lamp");
+    expect(within(dialog).getByText("Session Glow Lamp")).toBeInTheDocument();
+    expect(within(dialog).queryByRole("status")).not.toBeInTheDocument();
+    expect(dialog.querySelector('[aria-busy="true"]')).toBeNull();
+    expect(within(dialog).getByText("$29.99")).toBeInTheDocument();
+    expect(within(dialog).getByText("Packed in foam and double-boxed.")).toBeInTheDocument();
+    expect(within(dialog).queryByRole("button", { name: "Edit shipping" })).not.toBeInTheDocument();
+    expect(getRequestRecords()).toHaveLength(requestsBefore);
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close product preview" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Product preview" })).not.toBeInTheDocument(),
+    );
+    expect(document.activeElement).toBe(trigger);
   });
 
   it("removes a locally edited session row from a mismatched category overlay without PUT or GET", async () => {

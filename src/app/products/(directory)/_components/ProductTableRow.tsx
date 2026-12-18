@@ -8,6 +8,7 @@ import { ProductThumb } from "./ProductThumb";
 export type ProductTableRowProps = {
   product: Product;
   categoryLabel: string;
+  onPreview: (product: Product, trigger: HTMLButtonElement) => void;
   onEdit: (product: Product, trigger: HTMLButtonElement) => void;
   onDelete: (product: Product, trigger: HTMLButtonElement) => void;
   pending?: boolean;
@@ -16,6 +17,7 @@ export type ProductTableRowProps = {
 export function ProductTableRow({
   product,
   categoryLabel,
+  onPreview,
   onEdit,
   onDelete,
   pending = false,
@@ -52,6 +54,7 @@ export function ProductTableRow({
         <div className="flex justify-end">
           <ProductActions
             product={product}
+            onPreview={onPreview}
             onEdit={onEdit}
             onDelete={onDelete}
             disabled={pending}

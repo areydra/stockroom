@@ -11,6 +11,7 @@ export type IconName =
   | "grid"
   | "plus"
   | "pencil"
+  | "eye"
   | "trash"
   | "alert"
   | "filters"
@@ -84,6 +85,16 @@ export function Icon({ name, className = "size-6" }: IconProps) {
     ),
     plus: <path d="M12 5v14M5 12h14" />,
     pencil: <path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />,
+    eye: (
+      <>
+        <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+        <circle
+          cx="12"
+          cy="12"
+          r="3"
+        />
+      </>
+    ),
     trash: (
       <>
         <path d="M3 6h18" />

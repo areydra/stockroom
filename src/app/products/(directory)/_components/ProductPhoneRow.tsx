@@ -8,6 +8,7 @@ import { ProductThumb } from "./ProductThumb";
 export type ProductPhoneRowProps = {
   product: Product;
   categoryLabel: string;
+  onPreview: (product: Product, trigger: HTMLButtonElement) => void;
   onEdit: (product: Product, trigger: HTMLButtonElement) => void;
   onDelete: (product: Product, trigger: HTMLButtonElement) => void;
   pending?: boolean;
@@ -16,6 +17,7 @@ export type ProductPhoneRowProps = {
 export function ProductPhoneRow({
   product,
   categoryLabel,
+  onPreview,
   onEdit,
   onDelete,
   pending = false,
@@ -38,9 +40,9 @@ export function ProductPhoneRow({
       </div>
       <div
         aria-hidden="true"
-        className="w-22 shrink-0"
+        className="w-33 shrink-0"
       />
-      <div className="absolute top-1.5 right-3 flex w-22 flex-col items-end gap-1">
+      <div className="absolute top-1.5 right-3 flex w-33 flex-col items-end gap-1">
         <BadgeStock
           status={product.availabilityStatus}
           saving={pending}
@@ -48,6 +50,7 @@ export function ProductPhoneRow({
         <span className="text-caption text-ink-500">{product.stock} in stock</span>
         <ProductActions
           product={product}
+          onPreview={onPreview}
           onEdit={onEdit}
           onDelete={onDelete}
           disabled={pending}

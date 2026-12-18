@@ -7,7 +7,7 @@ import type { ProductWizardFormValues, ProductWizardStep } from "@/lib/product-w
 export type ProductWizardReviewProps = {
   values: ProductWizardFormValues;
   categoryLabel: string;
-  onEditStep: (step: ProductWizardStep) => void;
+  onEditStep?: (step: ProductWizardStep) => void;
 };
 
 export function ProductWizardReview({
@@ -23,14 +23,16 @@ export function ProductWizardReview({
       <section className="rounded-16 border border-warm-200 p-4 md:p-6">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-body-strong text-ink-950">1 - Basic information</h3>
-          <Button
-            variant="ghost"
-            type="button"
-            aria-label="Edit basic information"
-            onClick={() => onEditStep(1)}
-          >
-            Edit
-          </Button>
+          {onEditStep ? (
+            <Button
+              variant="ghost"
+              type="button"
+              aria-label="Edit basic information"
+              onClick={() => onEditStep(1)}
+            >
+              Edit
+            </Button>
+          ) : null}
         </div>
         <div className="mt-4 border-t border-warm-200 pt-4">
           <dl className="grid gap-x-6 gap-y-3 md:grid-cols-2">
@@ -57,14 +59,16 @@ export function ProductWizardReview({
       <section className="rounded-16 border border-warm-200 p-4 md:p-6">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-body-strong text-ink-950">2 - Pricing & variations</h3>
-          <Button
-            variant="ghost"
-            type="button"
-            aria-label="Edit pricing and variations"
-            onClick={() => onEditStep(2)}
-          >
-            Edit
-          </Button>
+          {onEditStep ? (
+            <Button
+              variant="ghost"
+              type="button"
+              aria-label="Edit pricing and variations"
+              onClick={() => onEditStep(2)}
+            >
+              Edit
+            </Button>
+          ) : null}
         </div>
         <div className="mt-4 border-t border-warm-200 pt-4">
           <dl className="grid gap-x-6 gap-y-3 md:grid-cols-3">
@@ -108,14 +112,16 @@ export function ProductWizardReview({
       <section className="rounded-16 border border-warm-200 p-4 md:p-6">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-body-strong text-ink-950">3 - Shipping & supplier</h3>
-          <Button
-            variant="ghost"
-            type="button"
-            aria-label="Edit shipping"
-            onClick={() => onEditStep(3)}
-          >
-            Edit
-          </Button>
+          {onEditStep ? (
+            <Button
+              variant="ghost"
+              type="button"
+              aria-label="Edit shipping"
+              onClick={() => onEditStep(3)}
+            >
+              Edit
+            </Button>
+          ) : null}
         </div>
         <div className="mt-4 border-t border-warm-200 pt-4">
           <dl className="grid gap-x-6 gap-y-3 md:grid-cols-4">

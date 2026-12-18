@@ -25,23 +25,41 @@ const PRODUCT: Product = {
 };
 
 describe("ProductActions", () => {
-  it("renders named pencil and trash buttons and passes the product and trigger", () => {
+  it("renders preview, edit and delete in eye → pencil → trash order and passes the product and trigger", () => {
+    const onPreview = vi.fn();
     const onEdit = vi.fn();
     const onDelete = vi.fn();
     render(
       <ProductActions
         product={PRODUCT}
+        onPreview={onPreview}
         onEdit={onEdit}
         onDelete={onDelete}
       />,
     );
 
+    const preview = screen.getByRole("button", {
+      name: "View Essence Mascara Lash Princess",
+    });
     const edit = screen.getByRole("button", { name: "Edit Essence Mascara Lash Princess" });
     const remove = screen.getByRole("button", {
       name: "Delete Essence Mascara Lash Princess",
     });
+    expect(
+      screen.getAllByRole("button").map((button) => button.getAttribute("aria-label")),
+    ).toEqual([
+      "View Essence Mascara Lash Princess",
+      "Edit Essence Mascara Lash Princess",
+      "Delete Essence Mascara Lash Princess",
+    ]);
+    expect(preview).toHaveAttribute("type", "button");
     expect(edit).toHaveAttribute("type", "button");
     expect(remove).toHaveAttribute("type", "button");
+
+    fireEvent.click(preview);
+    expect(onPreview).toHaveBeenCalledWith(PRODUCT, preview);
+    expect(onEdit).not.toHaveBeenCalled();
+    expect(onDelete).not.toHaveBeenCalled();
 
     fireEvent.click(edit);
     expect(onEdit).toHaveBeenCalledWith(PRODUCT, edit);
@@ -50,15 +68,19 @@ describe("ProductActions", () => {
     expect(onDelete).toHaveBeenCalledWith(PRODUCT, remove);
   });
 
-  it("disables both actions while the product mutation is pending", () => {
+  it("disables all actions while the product mutation is pending", () => {
     render(
       <ProductActions
         product={PRODUCT}
+        onPreview={vi.fn()}
         onEdit={vi.fn()}
         onDelete={vi.fn()}
         disabled
       />,
     );
+    expect(
+      screen.getByRole("button", { name: "View Essence Mascara Lash Princess" }),
+    ).toBeDisabled();
     expect(
       screen.getByRole("button", { name: "Edit Essence Mascara Lash Princess" }),
     ).toBeDisabled();

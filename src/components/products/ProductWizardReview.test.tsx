@@ -96,4 +96,28 @@ describe("ProductWizardReview", () => {
     expect(screen.getByText("Special shipping notes")).toBeInTheDocument();
     expect(screen.getByText("Handle with care.")).toBeInTheDocument();
   });
+
+  it("renders every review value without Edit buttons when no onEditStep is provided", () => {
+    render(
+      <ProductWizardReview
+        values={VALUES}
+        categoryLabel="Beauty"
+      />,
+    );
+
+    expect(screen.getByRole("heading", { name: "1 - Basic information" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "2 - Pricing & variations" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "3 - Shipping & supplier" })).toBeInTheDocument();
+    expect(screen.getByText("Essence Mascara Lash Princess")).toBeInTheDocument();
+    expect(screen.getByText("$9.99")).toBeInTheDocument();
+    expect(screen.getByText("Red / M")).toBeInTheDocument();
+    expect(screen.getByText("SKU-RED-1001")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Edit basic information" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Edit pricing and variations" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Edit shipping" })).not.toBeInTheDocument();
+  });
 });
