@@ -79,9 +79,9 @@ wizard draft in localStorage:
   (20% failure draw) and hands off to `/products?page=1`; the created row is session-local with a
   derived `CAT-BRD-TITLE-NNN` SKU.
 - Session-local create/edit/delete update the RTK Query cache in memory (no POST handoff for edits;
-  no PATCH or DELETE for session rows) and overlay onto search/category/sort via full-list
+  no PUT or DELETE for session rows) and overlay onto search/category/sort via full-list
   `limit=0` queries. A reload resets session rows and returns the 194 server products.
-- Server-origin product edit/delete keep the Phase 1 PATCH/DELETE flows with the same simulated
+- Server-origin product edit/delete keep the Phase 1 PUT/DELETE flows with the same simulated
   failure and Retry behavior.
 
 ## Security

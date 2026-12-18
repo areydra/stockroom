@@ -55,7 +55,7 @@ GitHub repository.
   Pricing & stock → Shipping → Review → Save changes), including RHF + Yup validation, repeatable
   Variations, conditional fragile handling, review cards and Edit links. Create `/products/new`,
   draft save/resume and the "New product" button are out of scope.
-- Optimistic delete with confirmation dialog; optimistic update; 20% simulated failure on PATCH and
+- Optimistic delete with confirmation dialog; optimistic update; 20% simulated failure on PUT and
   DELETE only; rollback with `patch.undo()`; error toast with Retry; session-local cache semantics.
 - Design tokens, layout measurements, typography, spacing, radius, shadows, icons and responsive
   measurements from `Stockroom.figcraft`; thumbnail images from DummyJSON when a non-empty URL is
@@ -73,7 +73,7 @@ GitHub repository.
   product is frontend-only and DummyJSON is public.
 - Server-side sorting for Category+Sort, Search+Sort, Search+Category or their combination — owner
   confirmed the strict-docs client-side flow in §5.
-- Durable persistence of edits and deletes across browser refresh — DummyJSON PATCH and DELETE
+- Durable persistence of edits and deletes across browser refresh — DummyJSON PUT and DELETE
   echo a response but do not persist; owner confirmed session-local cache semantics (§8.2).
 - Product detail route, create flow, bulk actions, stock history, reviews display, image gallery,
   category management, CSV import/export, notifications beyond toasts.
@@ -93,7 +93,7 @@ GitHub repository.
 | Sort | Flow-doc values `price_asc`, `price_desc`, `title_asc`, `title_desc`, `rating_desc`; first menu option `Default` removes `sort`; no `newest`. |
 | Fetch plan | Strict-docs: client filter/sort/paginate whenever search or category is combined with another dimension; server flow only for default, search-only, category-only and sort-only. |
 | Writes | Session-local RTK Query cache mutation; no refetch or invalidation after success; browser refresh restores DummyJSON originals. |
-| Simulated failure | 20% on PATCH and DELETE only, every attempt including Retry; reads are never simulated. |
+| Simulated failure | 20% on PUT and DELETE only, every attempt including Retry; reads are never simulated. |
 | Stock badge | API `availabilityStatus` verbatim for fetched rows; after a stock edit, local mapping `0 → Out of Stock`, `1–12 → Low Stock`, `≥13 → In Stock`; unknown/missing → Neutral `Status unknown`. |
 | Images | `product.thumbnail` when non-empty, filling the design box; fallback to initials tile on missing URL or load error. |
 | Initials | R7A: first letters of first two words, skipping purely numeric tokens; single word → first two letters. |
@@ -132,7 +132,7 @@ Every flow below is written as numbered steps with its failure branch, followed 
 The diagrams use these participants: Operator, Browser UI, Redux filters slice (`search`, `category`,
 `sort`, `page` - the source of truth after hydration), Next router and URL (a mirror of the Redux
 filters), RTK Query cache in Redux (keyed by the Redux filter args), DummyJSON API and Toast
-viewport. Percentages below are literal: 20% simulated failure applies to each PATCH and DELETE
+viewport. Percentages below are literal: 20% simulated failure applies to each PUT and DELETE
 attempt.
 
 ### 4.1 Initial load and URL hydration
@@ -537,7 +537,7 @@ sequenceDiagram
    stock, Shipping, Review; completed steps show a check, current step shows its number, later steps
    show numbers. The four steps have the fields, rules and controls in §8.6. `Cancel` (step 1) and
    Back/Continue navigation keep all entered values across steps. Cancel, X or Escape closes
-   without any PATCH and restores focus to the pencil button.
+   without any PUT and restores focus to the pencil button.
 3. Step-level validation uses RHF + Yup and validates on `Continue`/`Save changes`; invalid fields
    show inline error copy and `aria-invalid`/`aria-describedby`; the card height does not reflow
    beyond its reserved hint line. On failure the current step does not advance and focus moves to the
@@ -555,12 +555,12 @@ sequenceDiagram
    `Saving…` badge.
 5. The mutation wrapper draws the simulated-failure check **before** the network call: if
    `Math.random() < 0.2`, reject with a simulated network error without calling DummyJSON;
-   otherwise `PATCH /products/{id}` with the §5 request. Any non-2xx or network error is a failure.
+   otherwise `PUT /products/{id}` with the §5 request. Any non-2xx or network error is a failure.
 6. **Failure branch.** The optimistic cache changes are rolled back with `patch.undo()`, restoring
    values, badge, order and total. The Toast viewport shows the dark error Toast (bottom centre,
    342px wide, 16px above the bottom edge, auto-dismiss after 8 seconds): title
    `Couldn't update product`, body `Rolled back to the previous values.`, secondary action `Retry`.
-   Retry re-applies the optimistic patch and repeats the same PATCH with a fresh 20% simulated check.
+   Retry re-applies the optimistic patch and repeats the same PUT with a fresh 20% simulated check.
    No automatic refetch or invalidation runs.
 7. **Success branch.** The response resolves; the optimistic values remain in the RTK Query cache;
    `Saving…` resolves to the badge computed from the returned product's `availabilityStatus` (with
@@ -593,7 +593,7 @@ sequenceDiagram
   Ops->>Form: Click Save changes
   Form->>Form: Validate all four steps with productWizardSchema
   alt Validation fails on any step
-    Form-->>Ops: Jump to first invalid step, focus first invalid field and send no PATCH
+    Form-->>Ops: Jump to first invalid step, focus first invalid field and send no PUT
   else Validation passes
     Form->>Dialog: Close dialog
     Form->>Cache: patchProductUpdate snapshots cache and applies optimistic values
@@ -602,10 +602,10 @@ sequenceDiagram
       Cache->>Cache: Roll back cache via patch.undo
       Toast-->>Ops: Show Couldn't update product toast for 8 seconds with Retry
       opt Operator clicks Retry
-        Toast->>Cache: Reapply optimistic patch and repeat PATCH with fresh Math.random draw
+        Toast->>Cache: Reapply optimistic patch and repeat PUT with fresh Math.random draw
       end
     else Success
-      Cache->>API: PATCH /products/{id} with UpdateProductRequest
+      Cache->>API: PUT /products/{id} with UpdateProductRequest
       API-->>Cache: Return 200 updated product
       Cache->>Cache: Keep optimistic values and resolve Saving badge
       Toast-->>Ops: Show Product updated toast for 4 seconds
@@ -763,7 +763,7 @@ Rules:
 ### 5.2 DummyJSON endpoints
 
 The API base URL is `https://dummyjson.com`. There is no authentication, no API key and no cookie.
-`Content-Type: application/json` is sent on PATCH. CORS is enabled by the public service. The service
+`Content-Type: application/json` is sent on PUT. CORS is enabled by the public service. The service
 is an external demo API and returns errors as `{ "message": string }`, not RFC 7807; the client
 normalises every non-2xx response, network failure or simulated failure to the typed error described
 in §5.5.
@@ -774,7 +774,7 @@ in §5.5.
 | `GET /products/search` | none | Query `q` non-empty string, `limit` 12 or 0, `skip` (omitted when `limit=0`) | `200` same page shape | 400, 429, 500, 502, 503, 504, network failure | Read-only, safe. No `sortBy` or `order` is sent to this endpoint. |
 | `GET /products/category/{slug}` | none | Path `slug`; query `limit` 12 or 0, `skip` (omitted when `limit=0`) | `200` same page shape; an unknown slug returns `200` with `products: []`, `total: 0` | 400, 429, 500, 502, 503, 504, network failure | Read-only, safe. No `sortBy` or `order` is sent. |
 | `GET /products/categories` | none | No query | `200` `Category[]` where `Category = { slug: string; name: string; url: string }` (24 items on 2026-12-16) | 429, 500, 502, 503, 504, network failure | Read-only, safe. Cached for the session; retried only by explicit Retry. |
-| `PATCH /products/{id}` | none | Path `id` integer; JSON body `UpdateProductRequest` from §5.5 | `200` the product object with the patched fields echoed | 400, 404 (`Product with id '{id}' not found`), 429, 500, 502, 503, 504, network failure | Echo-only: DummyJSON does not persist writes (verified 2026-12-16: PATCH stock 96 then GET returns 99). No automatic retry; explicit Retry repeats the full PATCH once per click. |
+| `PUT /products/{id}` | none | Path `id` integer; JSON body `UpdateProductRequest` from §5.5 | `200` the product object with the patched fields echoed | 400, 404 (`Product with id '{id}' not found`), 429, 500, 502, 503, 504, network failure | Echo-only: DummyJSON does not persist writes (verified 2026-12-18: PUT /products/1 returned 200 echoing the submitted title, price and stock while a later GET kept the original values; PUT /products/195 and /products/99999 returned 404 with `Product with id '{id}' not found`). No automatic retry; explicit Retry repeats the full PUT once per click. |
 | `DELETE /products/{id}` | none | Path `id` integer; no body | `200` the deleted product object plus `isDeleted: true` and `deletedOn` | 400, 404, 429, 500, 502, 503, 504, network failure | Echo-only: the product still exists on a later GET. No automatic retry; explicit Retry repeats the DELETE once per click. |
 
 `RawProduct` carries fields the app does not consume, including `reviews` (which contain reviewer
@@ -831,7 +831,7 @@ Default is not sent to the API and is omitted from the URL; it is the first menu
 
 ### 5.5 Mutations, errors and failure simulation
 
-`UpdateProductRequest` (PATCH `/products/{id}`):
+`UpdateProductRequest` (PUT `/products/{id}`):
 
 | Field | Type | Constraint / mapping |
 |---|---|---|
@@ -859,10 +859,10 @@ for the success toast; the rest of the echoed product is ignored.
 Error normalisation: every failure is one of `http` (non-2xx status, optional parsed `message`),
 `network` (fetch/CORS/DNS failure) or `simulated` (the 20% draw). The UI never renders the server
 `message`; copy is fixed by §8.5. Status codes handled explicitly: 400, 404, 429, 500, 502, 503,
-504 and any other non-2xx. A 404 on PATCH or DELETE is treated as a mutation failure and takes the
+504 and any other non-2xx. A 404 on PUT or DELETE is treated as a mutation failure and takes the
 same rollback + error toast branch.
 
-Failure simulation wrapper: for `PATCH /products/{id}` and `DELETE /products/{id}` only, before the
+Failure simulation wrapper: for `PUT /products/{id}` and `DELETE /products/{id}` only, before the
 network call, draw `Math.random()`. If the value is less than `0.2`, reject as `simulated` without
 calling DummyJSON; otherwise perform the request. Every attempt (including every Retry click) draws
 again. Reads are never simulated. `Math.random()` is the only randomness source; tests replace it
@@ -919,7 +919,7 @@ Cache and state slices:
 | `ui` | `{ viewMode: "table" | "cards" }`, initial `"table"` | `src/store/ui-slice.ts` via `createSlice` | Memory only; resets to `table` on reload |
 | `filters` | `{ search: string; category: string | null; sort: SortValue | null; page: number }`, initial `{ search: "", category: null, sort: null, page: 1 }` | `src/store/filters-slice.ts` via `createSlice`; hydrated from URL on load/Back/Forward | Memory only; reset on full reload |
 
-No tag invalidation is configured. After a successful PATCH or DELETE the cache is patched in place
+No tag invalidation is configured. After a successful PUT or DELETE the cache is patched in place
 and left subscribed; no `refetch`, `invalidateTags` or automatic request follows. The snapshot and
 `patch.undo()` behaviour is in §8.2. The only destructive operations are the optimistic removal of a
 product row from cached lists and the in-place overwrite of product fields during edit; both are
@@ -1014,10 +1014,10 @@ server shell. No route handler or server data fetch exists.
   declared; the cache lasts the application session and edits survive tab switches.
 - Endpoints: `getProducts` (`GET /products`), `searchProducts` (`GET /products/search`),
   `getProductsByCategory` (`GET /products/category/{slug}`), `getCategories` (`GET /products/categories`),
-  `updateProduct` (`PATCH /products/{id}`), `deleteProduct` (`DELETE /products/{id}`). All list
+  `updateProduct` (`PUT /products/{id}`), `deleteProduct` (`DELETE /products/{id}`). All list
   responses pass through `transformResponse` to map every raw product to the slim `Product` model and
   to return `{ products, total, skip, limit }`; `getCategories` returns `Category[]`; mutations return
-  the mapped product for PATCH and `{ id, title }` for DELETE. There is no endpoint or hook for
+  the mapped product for PUT and `{ id, title }` for DELETE. There is no endpoint or hook for
   `/products/new`, `/products/add` or any create flow.
 - Query args are plain serialisable objects: `getProducts`: `{ limit: 12 | 0; skip?: number; sortBy?:
   "price" | "title" | "rating"; order?: "asc" | "desc" }`; `searchProducts`: `{ q: string; limit: 12 | 0;
@@ -1025,7 +1025,7 @@ server shell. No route handler or server data fetch exists.
   is omitted when `limit` is 0. `getCategories` has no arg. The query planner `buildQueryPlan(filters)` returns exactly one of these arg objects for the
   current Redux `FiltersState`.
 - `api/simulated-failure.ts` exports `drawMutationFailure(random = Math.random): boolean =
-  random() < SIMULATED_FAILURE_RATE`. The mutation wrapper for PATCH and DELETE only calls it before
+  random() < SIMULATED_FAILURE_RATE`. The mutation wrapper for PUT and DELETE only calls it before
   invoking `baseQuery`; a true draw throws a typed `simulated` error without network traffic. The
   wrapper is injectable in tests through the random parameter; production uses `Math.random`.
 - `api/cache-patch.ts` owns the optimistic edits with RTK Query's `updateQueryData` utilities and
@@ -1039,9 +1039,9 @@ server shell. No route handler or server data fetch exists.
   category filter, sort and pagination selector recomputes the visible page and total from that
   array, and never evaluates search membership or removes a row because of a title change.
   Server-paginated entries keep their existing order; the edited values are shown in place and the
-  UI clamps the page only if its current page becomes empty. PATCH success keeps the
+  UI clamps the page only if its current page becomes empty. PUT success keeps the
   optimistic values (including locally mapped `availabilityStatus` after a stock edit) and drops the
-  snapshot; PATCH failure calls `undo()` on every collected patch. Delete snaps the same way: it
+  snapshot; PUT failure calls `undo()` on every collected patch. Delete snaps the same way: it
   removes the product from every cached list entry containing the id and decrements that entry's
   total and length; on success it keeps the removal, on failure it calls `undo()`. A server-paginated
   page that loses a row shows the remaining items; its range start stays `(page - 1) * 12 + 1`,
@@ -1208,7 +1208,7 @@ anchored with a 40% ink scrim; desktop category menu width 320px, max-height 320
   `"Low Stock"` → `Low stock` tone Warning; `"Out of Stock"` → `Out of stock` tone Danger; any other or
   missing value → Neutral `Status unknown`. After an optimistic stock edit and until the next fetch,
   the badge is derived from the new stock using `0 → Out of Stock`, `1–12 → Low Stock`, `≥13 → In
-  Stock`; the Neutral `Saving…` state overrides any tone while the PATCH for that product is pending.
+  Stock`; the Neutral `Saving…` state overrides any tone while the PUT for that product is pending.
 - Prices render with `formatPrice` (`$9.99`, `$1,199.00`); stock numbers in the table are plain
   numbers; phone rows show `{stock} in stock`; card meta shows the category display name (no SKU on
   cards); table and phone row meta show `Category · SKU`. Category labels use the API `name`; fallback
@@ -1246,7 +1246,7 @@ Other state variants:
 
 - **Categories loading:** the category menu shows three skeleton rows. The trigger shows `All categories` or the current slug label. No Retry is shown while loading.
 - **Categories error:** the category control shows the inline line `Couldn't load categories` with a `Retry` button. If options are cached the select stays operable; otherwise the menu shows the error and Retry. The product list continues to load. A category slug in Redux filters and the URL mirror stays active and is shown as a title-cased slug label until categories resolve. An unknown slug is removed via `hydrateFromUrl` and `router.replace` once the category list loads.
-- **Edit form:** the dialog opens pre-filled. A validation error shows inline messages and focuses the first invalid field without changing step. Final validation failure jumps to the first invalid step. While the PATCH is pending, the dialog is closed and the affected row or card shows the Neutral badge `Saving...`; edit and delete buttons for that product are disabled until settle. Success shows a success toast. Failure rolls back and shows an error toast with Retry.
+- **Edit form:** the dialog opens pre-filled. A validation error shows inline messages and focuses the first invalid field without changing step. Final validation failure jumps to the first invalid step. While the PUT is pending, the dialog is closed and the affected row or card shows the Neutral badge `Saving...`; edit and delete buttons for that product are disabled until settle. Success shows a success toast. Failure rolls back and shows an error toast with Retry.
 - **Delete:** the confirm dialog opens. Cancel or Escape closes it with no request. Confirm closes the dialog and removes the row optimistically. Success shows a success toast. Failure restores the row and shows an error toast with Retry.
 - **View:** `table` is the default at every breakpoint. `cards` is toggled in Redux only. On a phone, `table` renders the Row/Product list and `cards` renders Card/Product tiles at 358px wide.
 - **Unauthenticated and unauthorized:** not applicable in Phase 1 because there is no authentication or permission model (see section 3).
@@ -1327,7 +1327,7 @@ checked.
 | Special shipping notes | textarea, shown only when fragile is on | `Special shipping notes`; hint `Minimum 10 characters` | When fragile is on, required trimmed 10–1000 characters. Errors: `Shipping notes are required`; `Shipping notes must be at least 10 characters`; `Shipping notes must be at most 1000 characters` |
 
 When `requiresSpecialHandling` is false, neither conditional field appears in form values or in the
-PATCH payload. When true, both appear and are validated. The PATCH sends
+PUT payload. When true, both appear and are validated. The PUT sends
 `hazardousMaterialDisclaimer: true` and the trimmed `specialShippingNotes` string.
 
 **Step 4 - Review.** Three cards, each with a ghost `Edit` action that returns to that step without
@@ -1564,16 +1564,16 @@ Verification uses Vitest, RTL and MSW unless another method is named.
 13. Filter drawer. At 390px Filters opens a dialog named Filters. Staging category or sort changes no Redux filters, no URL and no request. Apply dispatches the changed category and/or sort actions once, mirrors the canonical URL, and resets page to 1 only when category changed. Close, Escape and backdrop discard pending values and return focus. Wider selects commit immediately by dispatching the Redux action.
 14. View toggle. viewMode starts as table. Toggling changes only ui.viewMode and leaves URL and api cache unchanged. At 1024px and wider the table uses Regular density; at 768-1023 Tablet density; below 768 the list is Row/Product. Cards use 3, 2 and 1 columns. A new store starts at table. Nothing is written to storage.
 15. Images. A valid https://cdn.dummyjson.com thumbnail renders next/image with alt="" inside the reserved box. Missing or empty thumbnail, another host, or an image error event shows the monogram. Examples: Essence Mascara Lash Princess -> EM; Apple iPhone 15 Pro -> AI; Apple -> AP.
-16. Badges. Fetched In Stock shows In stock with success tone. Low Stock shows Low stock with warning tone. Out of Stock shows Out of stock with danger tone. Unknown shows Status unknown with neutral tone. A pending PATCH shows Saving... neutral. After optimistic stock edit the tone uses 0 -> Out, 1-12 -> Low, 13 or more -> In. Success keeps that local status even if the echoed API status is stale.
-17. Edit dialog. Clicking pencil opens the Edit product dialog at 768px and wider, or the sheet at 390px, pre-filled from cache. Focus is trapped. Escape and Cancel close without PATCH, discard entered values with no confirmation, and return focus to pencil.
+16. Badges. Fetched In Stock shows In stock with success tone. Low Stock shows Low stock with warning tone. Out of Stock shows Out of stock with danger tone. Unknown shows Status unknown with neutral tone. A pending PUT shows Saving... neutral. After optimistic stock edit the tone uses 0 -> Out, 1-12 -> Low, 13 or more -> In. Success keeps that local status even if the echoed API status is stale.
+17. Edit dialog. Clicking pencil opens the Edit product dialog at 768px and wider, or the sheet at 390px, pre-filled from cache. Focus is trapped. Escape and Cancel close without PUT, discard entered values with no confirmation, and return focus to pencil.
 18. Edit validation. Step 1 invalid title Al, empty brand, empty category and short description show Title must be at least 3 characters, Brand is required, Select a category and Description must be at least 20 characters. Focus moves to the first invalid field and the step does not advance. Back keeps values. Step 2 rejects price 0, stock 1.5, discount 100, SKU SKU-RED-1 with Use SKU-XXX-0000, duplicate sku-red-1001 with Duplicate SKU code and extra price -1. Step 3 rejects weight 0. With fragile checked, an unchecked Hazardous material disclaimer shows Hazardous material disclaimer must be checked and notes Fragile. shows Shipping notes must be at least 10 characters. Unchecking fragile hides both and omits them from the payload.
-19. Review and PATCH body. Step 4 shows three cards with entered values and Edit links. Save changes sends one PATCH /products/{id} with title, brand, category, description, price, stock, discountPercentage, variations, weight, dimensions, requiresSpecialHandling and, when fragile is checked, hazardousMaterialDisclaimer true and specialShippingNotes. When fragile is unchecked both keys are absent. No other request is sent.
-20. Edit optimistic success. With a delayed handler, Save changes closes the dialog and the row immediately shows new values with a neutral Saving... badge. After 200 no GET or PATCH runs. Values stay. A success toast shows Product updated with body {title} - {formatted price} and dismisses after 4 seconds. A product removed from a getProductsByCategory entry whose slug no longer matches is removed and that entry's total decrements; a title change never removes a row from search entries. Reload shows DummyJSON originals.
-21. Edit failure and retry. With Math.random at 0.1 or an MSW 500, the row reverts to snapshot values, badge, order and total. A role=alert toast shows Couldn't update product and Rolled back to the previous values. with Retry and dismisses after 8 seconds. No refetch occurs. When Math.random returns 0.99, Retry sends one new PATCH with the same body and shows the success toast. Retry is disabled while pending.
+19. Review and PUT body. Step 4 shows three cards with entered values and Edit links. Save changes sends one PUT /products/{id} with title, brand, category, description, price, stock, discountPercentage, variations, weight, dimensions, requiresSpecialHandling and, when fragile is checked, hazardousMaterialDisclaimer true and specialShippingNotes. When fragile is unchecked both keys are absent. No other request is sent.
+20. Edit optimistic success. With a delayed handler, Save changes closes the dialog and the row immediately shows new values with a neutral Saving... badge. After 200 no GET or PUT runs. Values stay. A success toast shows Product updated with body {title} - {formatted price} and dismisses after 4 seconds. A product removed from a getProductsByCategory entry whose slug no longer matches is removed and that entry's total decrements; a title change never removes a row from search entries. Reload shows DummyJSON originals.
+21. Edit failure and retry. With Math.random at 0.1 or an MSW 500, the row reverts to snapshot values, badge, order and total. A role=alert toast shows Couldn't update product and Rolled back to the previous values. with Retry and dismisses after 8 seconds. No refetch occurs. When Math.random returns 0.99, Retry sends one new PUT with the same body and shows the success toast. Retry is disabled while pending.
 22. Delete confirmation. Trash opens a dialog titled Delete product? with body {title} will be removed from the directory. Past transactions keep their lines., buttons Cancel and Delete, and initial focus Cancel. Escape or Cancel closes with zero DELETE requests and restores focus to trash.
 23. Delete optimistic success. With a delayed handler, Delete closes the dialog and removes the row before the response. Exactly one DELETE /products/{id} runs. After 200 the removal stays, no refetch runs, and a 4-second success toast shows Product deleted and {title} removed from the directory. Deleting the last row on page 2 dispatches clampPage(1), mirrors page=1 with replace and fetches it. Deleting the only row shows the empty state at /products?page=1. Refresh restores the original.
 24. Delete failure and retry. With a simulated or 500 failure, the row returns at its original position with original total and range. A role=alert toast shows Couldn't delete product and Rolled back to the previous list. with Retry for 8 seconds. No refetch occurs. A successful Retry sends one new DELETE and removes the row with a success toast. No automatic retry.
-25. Failure simulation scope. drawMutationFailure returns true for 0.199 and false for 0.2. PATCH and DELETE call it before the network call on each attempt including Retry. Reads never call it. Failures normalise as simulated, http or network.
+25. Failure simulation scope. drawMutationFailure returns true for 0.199 and false for 0.2. PUT and DELETE call it before the network call on each attempt including Retry. Reads never call it. Failures normalise as simulated, http or network.
 26. List error. A 500 or network failure shows Couldn't load products and Check your connection and try again. with Retry in a role=alert panel. No empty state appears and pagination stays mounted disabled. Toolbar, Redux filters and their URL mirror stay. Retry after the handler recovers renders the list. A failed search keeps the new URL and retries it.
 27. Category error independence. When GET /products/categories fails while the list succeeds, the list renders. Couldn't load categories and Retry appear in the category control. A URL category=smartphones stays active in Redux filters and the URL mirror and shows Smartphones. A later category retry fills the menu and removes the error. No full-page error appears.
 28. Empty and Clear filters. A zero-result search shows No products match, the body Try a different search, or clear the filters to see all products. and Clear filters, and disabled pagination. Clicking Clear filters dispatches clearFilters(), resetting Redux search to empty, category to null, sort to null and page to 1; the URL mirror pushes /products?page=1, empties the input, shows All categories and Default, and the default list renders with enabled pagination.
@@ -1583,7 +1583,7 @@ Verification uses Vitest, RTL and MSW unless another method is named.
 32. PII stripping. After fetching products, Redux state and DOM contain no reviews, reviewerEmail or reviewerName. A unit test confirms transformResponse keeps only section 6 fields.
 33. Security headers. curl -sI on the production URL shows content-security-policy with a nonce, strict-transport-security, x-content-type-options nosniff and referrer-policy. script-src has no unsafe-inline next to the nonce and no unsafe-eval.
 34. Deployment and budgets. A public GitHub repo contains all source, tests and README. The Vercel production URL returns 200 for /products?page=1 and redirects / with 307. Lighthouse mobile at 390 reports CLS at or below 0.1 with target 0.05, LCP at or below 2.5s, and first-load route JS at or below 250KB gzip. The page requests only dummyjson.com for API and cdn.dummyjson.com for images.
-35. No double write. While a PATCH or DELETE attempt is pending no second mutation request fires. Each Retry click produces one request. Retry is disabled until the attempt resolves. Two rapid Retry clicks produce one request.
+35. No double write. While a PUT or DELETE attempt is pending no second mutation request fires. Each Retry click produces one request. Retry is disabled until the attempt resolves. Two rapid Retry clicks produce one request.
 36. Global boundaries. A render failure below the root layout shows the route error panel with Try again; a root-layout failure shows src/app/global-error.tsx with its own html/body; an unmatched URL shows src/app/global-not-found.tsx with a link back to /products. None of these boundaries is used for RTK Query request errors.
 37. 3-way sync. After every committed user action (debounced search, category or sort choice, drawer Apply, page change, Clear filters), Redux filters, the mirrored URL query string and the RTK Query request args/cache key agree, with exactly one URL write per action. Initial load, refresh, shared URL and Back/Forward hydrate Redux from the URL and leave URL, Redux and API args agreeing; a deep link sends exactly one list request with hydrated args and no default-args request first. Typing before the 300 ms debounce leaves Redux, URL and API unchanged. Verify via RTL store assertions and MSW request-arg assertions with fake timers.
 
@@ -1613,7 +1613,7 @@ Verification uses Vitest, RTL and MSW unless another method is named.
 - Sort: all six options; Default removes `sort`; sort keeps page; clamp on smaller total; invalid sort dropped.
 - Pagination: page click, arrows, disabled ends; adaptive window, deep-link clamp, phone compact mode.
 - Drawer: phone pending state, Apply, Close, Escape, backdrop, focus return; no Redux dispatch, URL write or request before Apply; Apply dispatches filter changes and the mirror writes once.
-- Edit form: prefill; each step error; first invalid focus; conditional fragile fields; add and remove variation; duplicate SKU; review cards; focus trap and restore; Escape cancel without PATCH.
+- Edit form: prefill; each step error; first invalid focus; conditional fragile fields; add and remove variation; duplicate SKU; review cards; focus trap and restore; Escape cancel without PUT.
 - Edit mutation: optimistic update before response; `Saving...` badge; success toast and 4s timer; no request after settle; rollback on server error and on simulated failure; Retry with fresh draw; Retry disabled while pending; one request per attempt; product leaving the active list is removed
 - Delete mutation: dialog focus and copy; optimistic removal before response; success toast; rollback on failure; Retry; page clamp; empty state when the only remaining row is deleted; no refetch.
 - Images: valid thumbnail uses next/image in the reserved box; missing URL, foreign host and image error show the monogram.
@@ -1627,7 +1627,7 @@ Verification uses Vitest, RTL and MSW unless another method is named.
 - Fixtures in `src/testing/fixtures/products.ts` and `categories.ts` match live DummyJSON shapes recorded on 2026-12-16: 24 categories, product fields in section 6 including `reviews` in raw responses, `availabilityStatus`, `thumbnail`, dimensions and meta fields.
 - Handlers live in `src/testing/msw/handlers.ts`; tests assert request URLs and bodies directly. A helper rejects unexpected requests, including any `sortBy` on search or category in client-side cases.
 - Response transform tests assert only section 6 fields survive and that review PII never reaches the Redux state.
-- The contract tests assert the 200 page shape, unknown category empty 200, and 404 for missing product PATCH and DELETE, and non-2xx handling for 400, 429, 500, 502, 503 and 504.
+- The contract tests assert the 200 page shape, unknown category empty 200, and 404 for missing product PUT and DELETE, and non-2xx handling for 400, 429, 500, 502, 503 and 504.
 
 ### Playwright e2e and axe (chromium, intercepting DummyJSON with fixtures)
 
@@ -1687,7 +1687,7 @@ completes. No task is "implement the feature".
 | frontend-senior | Major | `cache-patch.ts` re-evaluated a search predicate locally while also keeping search results by server membership, and server-paginated pages could under-fill with inconsistent totals/ranges after delete | Resolved in §8.2: search membership is never re-evaluated locally; only `getProductsByCategory` removes rows when the edited category no longer matches its cached slug; server-paginated deletion does not backfill and range end is clamped to rendered count; session-local behavior is explicit |
 | frontend-senior | Major | `keepUnusedDataFor: 300` dropped session-local edits after five minutes when a query was unused on a tab or view change, conflicting with the session-local no-refetch contract | Resolved in §8.2: `keepUnusedDataFor: 86400` applies to all endpoints; no catalog-total family override remains; edits survive tab switches |
 | frontend-senior | Major | Toast queue held one active toast and could replace a failure Toast before the user reached its Retry, losing recovery for concurrent failures | Resolved in §8.1, §8.4, §8.7: FIFO queue renders one active toast at a time; a new toast waits behind the active one; each retains its own Retry callback and timer; timers pause on hover/focus |
-| frontend-senior | Major | `hazardousMaterialDisclaimer` was specified as string in one section and boolean in another, making the PATCH payload impossible to type | Resolved in §5.5, §6 and §8.6: boolean, present only when `requiresSpecialHandling` is true and always `true`; omitted when fragile is off |
+| frontend-senior | Major | `hazardousMaterialDisclaimer` was specified as string in one section and boolean in another, making the PUT payload impossible to type | Resolved in §5.5, §6 and §8.6: boolean, present only when `requiresSpecialHandling` is true and always `true`; omitted when fragile is off |
 | frontend-senior | Major | `src/app/global-error.tsx` and `src/app/global-not-found.tsx` were missing from the file plan and acceptance criteria; conventions require them for global boundaries | Resolved in §8.1, §10 AC36 and task 5: both files added with roles and tests |
 | frontend-senior | Medium | Repo tooling omitted the full ESLint/Prettier/TypeScript contract: flat config name, TypeScript ESLint and import plugins, `format:check`, `verify:security`, `verify`, and `noUncheckedIndexedAccess`/`noImplicitOverride` | Resolved in §9.1, §10 AC1 and task 1: exact dependency list, `eslint.config.js`, `.prettierrc` settings, `package.json` scripts `lint`, `typecheck`, `format:check`, `test`, `test:e2e`, `verify:security`, `verify`, and both tsconfig flags |
 | frontend-senior | Medium | Card action pill was `60×28` and labelled `inert` while its pencil/trash buttons were required to be interactive 44×44 targets; two targets cannot fit | Resolved in §8.4: the pill is `88×44` with two `44×44` icon buttons; removed `inert`; row/card actions keep accessible names |
@@ -1718,6 +1718,7 @@ completes. No task is "implement the feature".
 | frontend-senior | Low | Round-3: duplicate sentence in §8.2 after the `createAsyncThunk` note | Removed duplicate; §8.2 keeps one statement covering `filters` and `ui` state |
 | frontend-senior | Low | Round-3: title/frontmatter still said `URL-driven search, filters, edit and delete` although URL is now a mirror | Resolved in frontmatter and H1: `Redux-URL synced search, filters, edit and delete` |
 | frontend-senior | Verdict | Round-3 C3C verification: can Phase 1 ship alone without Feature 2/3? | Yes: no Feature 2/3 dependency; C3C revision is internally consistent after the resolved findings above |
+| owner | Major | Public API Integration list specifies `PUT /products/{id}` for update while the implementation and Phase 1/2/3 specs used `PATCH /products/{id}` | Owner directed alignment on 2026-12-18: `updateProduct` now sends `PUT /products/{id}`; MSW/E2E mocks and tests updated; live probe showed `PUT /products/1` 200 sparse echo (no persistence) and `PUT /products/195` / `/products/99999` 404; optimistic cache patch naming, rollback, Retry and session-local no-HTTP behavior unchanged; README, AGENTS and specs 01–03 synced |
 
 Convention overrides recorded in this phase (also written to the repo `AGENTS.md` in task 1):
 

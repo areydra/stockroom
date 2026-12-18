@@ -448,7 +448,7 @@ The Phase 1 and Phase 2 API contract is unchanged. The MSW handlers in
 | `GET https://dummyjson.com/products/search` | Title substring match, pagination, no sort params | Search integration suites |
 | `GET https://dummyjson.com/products/category/:slug` | Category match, pagination, unknown slug → 200 empty | Category integration suites |
 | `GET https://dummyjson.com/products` | Sorted/paginated 194 fixtures (`limit` 12 or 0) | Directory pages, priming |
-| `PATCH https://dummyjson.com/products/:id` | Echoes merged body, 404 for unknown id | Edit mutation tests |
+| `PUT https://dummyjson.com/products/:id` | Echoes merged body, 404 for unknown id | Edit mutation tests |
 | `DELETE https://dummyjson.com/products/:id` | Echoes product, 404 for unknown id | Delete mutation tests |
 | `POST https://dummyjson.com/products/add` | Records body, returns 201 partial echo | Create handoff, Phase 3 wizard submission |
 

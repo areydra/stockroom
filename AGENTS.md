@@ -51,7 +51,7 @@ six-command gate above.
   → Review), autosaved draft in localStorage key `stockroom.product-draft.v1` (`schemaVersion: 1`,
   15 form values + current step + savedAt) with `ResumeDraftDialog` Resume/Discard, and the
   `/products?page=1` create handoff (`POST /products/add`, simulated 20% failure, optimistic session
-  row, 5000 ms pending-create expiry). Session-local create/edit/delete run in memory (no PATCH or
+  row, 5000 ms pending-create expiry). Session-local create/edit/delete run in memory (no PUT or
   DELETE for session rows); session rows join search/category/sort through the cached default-page
   overlay and full-list `limit=0` queries. There is no backend, no authentication, and no
   persistence beyond the localStorage draft and in-memory RTK Query cache; reload resets session

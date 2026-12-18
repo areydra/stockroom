@@ -22,7 +22,7 @@ create counterpart. Phase 2 adds a full-page four-step wizard at `/products/new`
 Yup and Redux Toolkit; autosaves a resumable draft to Redux and `localStorage`; contains three data
 steps plus a Review step; and makes the created product appear in the session directory so it can be
 opened in Edit with every created property pre-filled. DummyJSON's `POST /products/add` is echo-only:
-it always returns id `195`, returns only eight fields, and `GET`/`PATCH`/`DELETE /products/195` return
+it always returns id `195`, returns only eight fields, and `GET`/`PUT`/`DELETE /products/195` return
 404, so created products are session-local by design. Phase 2 also extracts the existing Edit wizard
 into shared components so Edit and Create run one form, one schema and one stepper, as the Feature 2
 design (`Stockroom.figcraft` frames `Product Wizard — Feature 2`, `Dialog/Resume`, design notes
@@ -80,7 +80,7 @@ D-9, D-12, D-14 and D-16) requires.
     clears the draft from Redux and localStorage. Reload returns the 194 DummyJSON originals.
   - Created products stay editable and deletable from the directory for the session. Opening Edit
     pre-fills every value entered at create. For `isSessionLocal: true` products, Edit and Delete
-    are handled in the Redux cache without PATCH/DELETE requests, with the Phase 1 optimistic patch,
+    are handled in the Redux cache without PUT/DELETE requests, with the Phase 1 optimistic patch,
     20% simulated failure, rollback, Retry and toast copy. API products keep the Phase 1 network path.
   - Search, category and sort views overlay matching session-created products while the memory-only
     `sessionLocalCreated` flag is true: filtered/sorted plans request the full server result
@@ -103,7 +103,7 @@ D-9, D-12, D-14 and D-16) requires.
   heading only (owner decision 14).
 - A separate “Discard draft” control on the wizard page or a Cancel/X button on `/products/new`.
   Discard exists only inside the Resume dialog.
-- Server-side network PATCH/DELETE for session-created products (they are local-only).
+- Server-side network PUT/DELETE for session-created products (they are local-only).
 - Edits to a created product across reloads, multiple drafts, draft version history, draft expiry,
   cross-tab live draft synchronization or draft prompt on any route other than `/products/new`.
 - Roadmap file, Feature 3, product detail route, bulk actions, stock history, image upload,
@@ -570,14 +570,14 @@ sequenceDiagram
    to every cached list entry containing the negative id via `patchProductUpdate` (preserving
    `isSessionLocal: true`, including after an edit that removes/changes variations); pending shows
    `Saving…`; edit/delete controls disabled while pending.
-3. Because the product is `isSessionLocal: true`, no `PATCH /products/{id}` request is sent. The
+3. Because the product is `isSessionLocal: true`, no `PUT /products/{id}` request is sent. The
    mutation wrapper still draws the Phase 1 20% simulated failure anew for each attempt:
    - Success: keep optimistic values; pending clears; success Toast `Product updated` /
      `<title> - <price>` (4 s, no action); Edit reopened later is pre-filled with the updated
      values.
    - Failure: `patch.undo()` restores previous values/badge/order/total; pending clears; error Toast
      `Couldn't update product` / `Rolled back to the previous values.` with Retry; Retry repeats the
-     local update with a fresh draw and never calls PATCH. All other browser/network facts do not
+     local update with a fresh draw and never calls PUT. All other browser/network facts do not
      apply because no request occurs.
 4. Clicking trash opens the same `Delete product?` confirm dialog (body `${title} will be removed
    from the directory. Past transactions keep their lines.`, Quiet Cancel / Danger Delete, initial
@@ -590,7 +590,7 @@ sequenceDiagram
      product` / `Rolled back to the previous list.` with Retry; Retry repeats the local removal with
      a fresh draw and no DELETE.
 5. API-origin products (`isSessionLocal` absent/false) keep Phase 1 behavior unchanged: normal
-   PATCH/DELETE HTTP requests, optimistic patches, simulated failures, rollbacks, Retry, toasts and
+   PUT/DELETE HTTP requests, optimistic patches, simulated failures, rollbacks, Retry, toasts and
    cache rules. The only edits to those paths are the shared SKU `{3}` rule, shared wizard
    components/copy and preserved `isSessionLocal` field.
 6. If the user deletes the last row on page 1 or changes category in local edit, the existing
@@ -633,11 +633,11 @@ sequenceDiagram
         Dialog->>Cache: Roll back via patch.undo and restore previous values
         Toast-->>Ops: Show Couldn't update product toast with Retry
         opt Operator clicks Retry
-          Toast->>Dialog: Disable Retry and repeat local update via simulateSessionMutation with fresh draw and no PATCH
+          Toast->>Dialog: Disable Retry and repeat local update via simulateSessionMutation with fresh draw and no PUT
         end
       else Success with no network call
         Dialog->>Cache: Keep optimistic values and isSessionLocal true
-        Dialog->>Cache: Refresh filtered overlay from updated cached default page with no GET or PATCH
+        Dialog->>Cache: Refresh filtered overlay from updated cached default page with no GET or PUT
         Toast-->>Ops: Show Product updated toast for 4 seconds
       end
     end
@@ -675,11 +675,11 @@ sequenceDiagram
   Dialog->>Dialog: Validate all steps with productWizardSchema
   Dialog->>Cache: patchProductUpdate applies edited values optimistically with undo snapshot
   alt Simulated failure draw below 0.2 or HTTP or network error
-    API--xDialog: Return error if PATCH /products/{id} was sent
+    API--xDialog: Return error if PUT /products/{id} was sent
     Dialog->>Cache: Roll back via patch.undo and restore previous values
     Toast-->>Ops: Show Couldn't update product toast with Retry
   else Success
-    Dialog->>API: PATCH /products/{id} with UpdateProductRequest
+    Dialog->>API: PUT /products/{id} with UpdateProductRequest
     API-->>Dialog: Return 200 with echoed product
     Dialog->>Cache: Keep optimistic values and resolve Saving badge
     Toast-->>Ops: Show Product updated toast for 4 seconds
@@ -709,7 +709,7 @@ sequenceDiagram
    §4.5 step 6.
 3. Local edit/delete of a session row while in a filtered/sorted view updates or removes it through
    the existing default-page `patchProductUpdate`/`patchProductDelete`; the overlay recomputes with
-   zero GET/PATCH/DELETE. Deleting the last session row keeps `sessionLocalCreated` true and the
+   zero GET/PUT/DELETE. Deleting the last session row keeps `sessionLocalCreated` true and the
    full-list plan active so query keys do not flip back and refetch.
 4. Search is title-only substring after trim and lowercase; category is exact slug membership; sort
    uses the same comparator as client mode; totals include matching session rows while the query
@@ -744,7 +744,7 @@ sequenceDiagram
   end
   opt Local edit or delete on a session row while filtered or sorted
     Dir->>Cache: patchProductUpdate or patchProductDelete on cached default page
-    Results-->>Dir: Recompute overlay from updated cache with no GET or PATCH or DELETE
+    Results-->>Dir: Recompute overlay from updated cache with no GET or PUT or DELETE
   end
   Note over Results,Cache: Deleting last session row keeps selectSessionLocalCreated true and avoids refetch
 ```
@@ -755,7 +755,7 @@ sequenceDiagram
 
 `/products` keeps every endpoint, query argument, cache key and error rule in Phase 1 §5:
 `GET /products`, `GET /products/search`, `GET /products/category/{slug}`,
-`GET /products/categories`, `PATCH /products/{id}`, `DELETE /products/{id}`, base URL
+`GET /products/categories`, `PUT /products/{id}`, `DELETE /products/{id}`, base URL
 `https://dummyjson.com`, and `keepUnusedDataFor: 86400` with no tag invalidation. No changes are
 made to the directory's fetch plan, three-way sync, pagination, optimistic update/delete for API
 products or its error copy. The only additions are the `createProduct` mutation, the priming read
@@ -835,7 +835,7 @@ share the Phase 1 UI semantics:
 | Operation | Event contract | Failure contract |
 |---|---|---|
 | Create (optimistic insert) | `patchProductCreate(store, product)` prepends the product to a cached `getProducts({ limit: 12, skip: 0 })` page without dropping cached rows (renderer slices to 12 visible), increments `total` by 1; no-op if product id exists; returns a CachePatch whose `undo()` restores the exact prior snapshot | On 20% simulated or HTTP/network failure, call `undo()`; draft remains; Toast `Couldn't create product` / `Your draft is still saved in this tab. Try again.` with Retry |
-| Edit (`PATCH` bypass) | Optimistic `patchProductUpdate` updates every cached entry containing the negative id; preserve `isSessionLocal: true`; no `PATCH` call; draw the 20% simulated check | On simulated rejection, `patch.undo()`; Toast `Couldn't update product` / `Rolled back to the previous values.` with Retry; Retry repeats local update with fresh draw |
+| Edit (`PUT` bypass) | Optimistic `patchProductUpdate` updates every cached entry containing the negative id; preserve `isSessionLocal: true`; no `PUT` call; draw the 20% simulated check | On simulated rejection, `patch.undo()`; Toast `Couldn't update product` / `Rolled back to the previous values.` with Retry; Retry repeats local update with fresh draw |
 | Delete (`DELETE` bypass) | Optimistic `patchProductDelete` removes row and decrements total; no `DELETE` call; draw the 20% simulated check | On simulated rejection, `patch.undo()`; Toast `Couldn't delete product` / `Rolled back to the previous list.` with Retry; Retry repeats local removal with fresh draw |
 
 Session-created rows patch the cached default first page as above. After a create succeeds
@@ -847,7 +847,7 @@ computes combined totals/ranges/pagination. Default unfiltered page 1 stays on t
 default page 2+ still uses server `skip=(page-1)*12` without reindexing, so while a session row is on
 page 1 the original 12th server row is hidden from visible pages and page 1 `total` reads 195 over
 server 194 rows (remaining default-page limitation). Local edit/delete in filtered/sorted views
-updates/removes the overlay immediately via the default-page cache patch with zero GET/PATCH/DELETE;
+updates/removes the overlay immediately via the default-page cache patch with zero GET/PUT/DELETE;
 deleting the last session row keeps `sessionLocalCreated` true so no refetch happens; reload clears
 the flag/cache and returns 194 API rows. `isSessionLocal` is absent/false for all API-origin products,
 which continue to use Phase 1 §5.2/§5.3 HTTP mutations. `patchProductCreate` only targets the default
@@ -1418,7 +1418,7 @@ the fragile checkbox is full width; conditional fields exist only when fragile i
 
 `yup.when("requiresSpecialHandling", …)` makes the last two fields mandatory only when
 `requiresSpecialHandling` is true. On uncheck, `clearErrors` runs for both conditional fields; the
-next PATCH/create request omits both keys. `toCreateProductRequest` maps trimmed strings to numbers,
+next PUT/create request omits both keys. `toCreateProductRequest` maps trimmed strings to numbers,
 copies variations, and includes `hazardousMaterialDisclaimer: true` plus trimmed
 `specialShippingNotes` only when fragile is true.
 
@@ -1503,8 +1503,8 @@ navigation.
   failed local edit/delete rolls back and offers Retry with no network. The 20% simulated-failure
   draw happens before each create/local-edit/local-delete attempt including Retry; reads and
   priming are never simulated.
-- Session-created Edit/Delete make zero HTTP requests (owner 12A) because `PATCH`/`DELETE
-  /products/195` are 404; API-origin Edit/Delete keep the Phase 1 one-PATCH/one-DELETE contract.
+- Session-created Edit/Delete make zero HTTP requests (owner 12A) because `PUT`/`DELETE
+  /products/195` are 404; API-origin Edit/Delete keep the Phase 1 one-PUT/one-DELETE contract.
 - Double submit is blocked by disabled Save, one `pendingCreate`, and a per-local-id attempt guard;
   two rapid Retry clicks produce one request. Toast queue is the existing single active FIFO queue
   (Phase 1 §4/§8); a create Toast queues behind an active update/delete Toast rather than replacing
@@ -1519,7 +1519,7 @@ navigation.
   phase-1 edit/delete Toast copy for local failure; existing `src/app/products/error.tsx` boundary
   for render errors only. Storage exceptions are swallowed without user-facing errors to avoid a
   dead-end wizard; the operator can still fill and save (refresh restore unavailable).
-- Test/observability hooks: `window.localStorage` key can be inspected; MSW counts POST/PATCH/DELETE
+- Test/observability hooks: `window.localStorage` key can be inspected; MSW counts POST/PUT/DELETE
   requests to prove no network for local-only operations; no production counters are required.
 
 ### 9.5 Performance budget
@@ -1672,14 +1672,14 @@ Verification uses Vitest, RTL and MSW unless another method is named. Every crit
     shared variation SKU `SKU-XXX-0000` validation applies; every value edits under the Phase 1
     share/step rules.
 19. **Session-created Edit is local-only.** Saving an edit to a session product applies optimistic
-    values to cached rows and pending `Saving…`; **no PATCH request** is sent (MSW request count 0).
+    values to cached rows and pending `Saving…`; **no PUT request** is sent (MSW request count 0).
     With `Math.random` < 0.2 the optimistic change rolls back and Toast shows `Couldn't update
     product` / `Rolled back to the previous values.` + Retry; Retry repeats the local attempt with
     a fresh draw and no request; with > 0.2 success keeps values, preserving `isSessionLocal: true`
     so a second Edit and Delete also stay local; success Toast `Product updated` / `<title> -
     <price>`; no refetch. Edited values are reflected on reopening Edit (e.g., changed variation
     and notes). In search/category/sort views the overlay updates the edited values immediately
-    with zero GET/PATCH; changing category filters the row out/in per the active category view.
+    with zero GET/PUT; changing category filters the row out/in per the active category view.
 20. **Session-created Delete is local-only.** Trash on a session-created row shows the Phase 1
     `Delete product?` dialog; Cancel/Escape sends no mutation/delete; confirm optimistically removes
     the row and decrements cached total/range. With `Math.random` < 0.2 no DELETE request runs,
@@ -1698,14 +1698,14 @@ Verification uses Vitest, RTL and MSW unless another method is named. Every crit
     While `sessionLocalCreated` is true, search/category/sort views request the full matching server
     list (`limit: 0`, no skip) via `toFullListPlan`, overlay matching session-created rows (title
     substring, category membership, shared sort comparator, combined total/range/pagination) and
-    local edit/delete updates the overlay with zero GET/PATCH/DELETE; default unfiltered page 1 keeps
+    local edit/delete updates the overlay with zero GET/PUT/DELETE; default unfiltered page 1 keeps
     its cached paged path (no extra GET after create). Moving to default page 2+ still uses Phase 1
     server `skip=(page-1)*12` and does not include session rows; reload returns 194 API rows and
     clears the flag.
 22. **Phase 1 regression guard.** `/products` browse, search debounce, category, sort, pagination,
     three-way sync (C3C), skeleton/pager rules, API-product Edit/Delete with simulated failures and
     rollback/toasts, accessibility and security tests still pass after shared refactor. API-origin
-    Edit uses shared wizard with the same Phase 1 copy/behavior, still sends PATCH/DELETE with the
+    Edit uses shared wizard with the same Phase 1 copy/behavior, still sends PUT/DELETE with the
     20% draw, and its Edit dialog never opens the draft prompt or writes localStorage. The only
     accepted changes are the 3-letter variation SKU rule, DummyJSON-style session product SKUs,
     session overlay for search/category/sort, shared file paths, Topbar action and `isSessionLocal`
@@ -1783,7 +1783,7 @@ Unit tests (Vitest; colocated with the modules):
   substring), category-only (`slug` + `limit: 0`, category match/drop after local edit), sort-only
   (`limit: 0` + `sortBy`/`order`, session row sorted with server rows incl. last-page placement),
   and combined client-mode views overlay session rows with combined totals; deleting the last
-  session row in a filtered view causes zero GET/POST/PATCH/DELETE; no-session views keep Phase 1
+  session row in a filtered view causes zero GET/POST/PUT/DELETE; no-session views keep Phase 1
   paged requests and client-mode slices unchanged.
 - **Query plan (`query-plan.test.ts`):** `toFullListPlan` expands search/category/sort server plans
   to `{ limit: 0, mode: "client" }` (retaining `sortBy`/`order`, dropping `skip`) and returns existing
@@ -1807,23 +1807,23 @@ Integration tests (Vitest + RTL + MSW):
 - **Create optimistic success:** prime cache via MSW `GET /products?limit=12&skip=0`; Save valid →
   navigate `/products?page=1`, row appears at top with `Saving…`, disabled actions, one POST with
   exact body; delayed 201 resolves → badge, enabled actions, success toast copy/timer, draft key
-  removed, no extra GET/PATCH/DELETE; range 1–12 of 195. Direct `/products/new` mount runs priming
+  removed, no extra GET/PUT/DELETE; range 1–12 of 195. Direct `/products/new` mount runs priming
   once; delayed priming keeps `Save product` disabled with no `Saving…`; priming failure shows
   inline `Couldn't load the directory. Try again.` + `Retry` and sends no POST; a successful Retry
   enables Save. Cache-hit path sends no priming GET.
 - **Session overlay:** after a successful create, search/category/sort views issue full-list
   `limit=0` requests (no skip), include matching session rows with correct sort/page/total/range,
   and keep offset-free client pagination; local edit/delete in a filtered view updates/removes the
-  overlay with zero GET/PATCH/DELETE; deleting the last session row keeps the full-list plan without
+  overlay with zero GET/PUT/DELETE; deleting the last session row keeps the full-list plan without
   refetch; no session create keeps Phase 1 paged requests; reload restores 194 API rows.
 - **Create failure:** `Math.random` stubs below/above 0.2 and MSW 500/network; simulated sends zero
   POST; row removed/total 194; error toast/Retry; Retry re-inserts/re-POSTs fresh random; success on
   retry; pending disables Save/Retry; double-click one request; draft key/values remain until
   success/resume.
 - **Local edit/delete:** open Edit on created row → all fields populated; save with random 0.1 rolls
-  back and retries locally; success updates row without any PATCH; `isSessionLocal` remains true so
+  back and retries locally; success updates row without any PUT; `isSessionLocal` remains true so
   subsequent Delete is local; Delete random failure rollback/Retry/success without DELETE; API row
-  edit/delete still hits PATCH/DELETE with Phase 1 copy/timer/rollback.
+  edit/delete still hits PUT/DELETE with Phase 1 copy/timer/rollback.
 - **Repeated create:** two successes sequential local ids/SKUs, both rows; failure+retry one handoff;
   save disabled while pending; a handoff older than 5 s is dropped with zero POST/no toast and
   draft remains; handoff on a non-`/products` route is cleared without POST.
@@ -1849,7 +1849,7 @@ Playwright end-to-end (`e2e/inventory-wizard.spec.ts` plus existing suites):
 
 Manual verification steps: run `npm run verify`; run dev server and inspect `/products` Topbar at
 390/768/1280/1920; walk create + draft refresh/close + discard + failure Retry; open Edit on created
-then delete; verify MSW/Network tab shows one POST create, zero PATCH/DELETE for created rows, one
+then delete; verify MSW/Network tab shows one POST create, zero PUT/DELETE for created rows, one
 priming GET only when cache cold; check `Application → Local Storage` shows only the draft key during
 wizard and is removed after Discard/Save success; keyboard-only pass; axe; Lighthouse mobile/desktop.
 
@@ -1932,17 +1932,18 @@ Owner decisions locked for Phase 2 (source of truth; recorded here and in `AGENT
 | Autosave on every field/step change synchronously; first non-default creates draft; pause during prompt | 5A | — |
 | No Cancel/X on wizard; Resume dialog blocking, no X, Escape/backdrop no-op, initial focus Resume; Resume/Discard semantics | 6A | Design Dialog/Resume D-16 implemented exactly; Phase 1 Edit Cancel/no-draft unchanged |
 | No supplier inputs; Step 3 stepper label `Shipping`; Review card heading `3 - Shipping & supplier` kept aligned with existing Edit wording | 7A + 14 | Requirement’s “Shipping & Supplier Details” title has no supplier fields; owner 14 keeps Edit copy (shared component) rather than removing supplier word |
-| Created product shows in session directory and Edit pre-fills every entered property | 8B | DummyJSON echo-only `POST /products/add` (`id:195`, 8 fields, GET/PATCH/DELETE 404) verified live; session-only synthesis |
-| Create is optimistic insert + 20% simulated failure + rollback + Retry; success/error copy as specified | 9C | Extends Phase 1 simulated-failure scope from PATCH/DELETE to POST create/local mutations |
+| Created product shows in session directory and Edit pre-fills every entered property | 8B | DummyJSON echo-only `POST /products/add` (`id:195`, 8 fields, GET/PUT/DELETE 404) verified live; session-only synthesis |
+| Create is optimistic insert + 20% simulated failure + rollback + Retry; success/error copy as specified | 9C | Extends Phase 1 simulated-failure scope from PUT/DELETE to POST create/local mutations |
 | Topbar carries New product Button Primary+Plus compact 132×36 at all breakpoints | 10A / D-9 | Phase 1 “no New product button” scope exclusion; compact 132×36 is a design-approved header target below 44px (recorded accessibility exception) |
 | Fresh Step 2 starts with zero variation rows; array may stay empty | 11A | Existing Phase 1 optional variations behavior retained |
-| Session-created products are `isSessionLocal: true`; Edit/Delete are Redux-cache-only with 20% simulation, rollback/Retry, no HTTP | 12A | DummyJSON PATCH/DELETE `/products/195` 404 verified live; avoids failed rollback on created products |
+| Session-created products are `isSessionLocal: true`; Edit/Delete are Redux-cache-only with 20% simulation, rollback/Retry, no HTTP | 12A | DummyJSON PUT/DELETE `/products/195` 404 verified live; avoids failed rollback on created products |
 | `/products/new` primes `GET /products?limit=12&skip=0` on mount when cache lacks it; Save is enabled only after priming success (failure shows inline Retry); optimistic insert lands there; direct URL works | 13A | Adds a priming read on the new route only; Phase 1 directory request contract unchanged |
 | Shared Review/Edit wording retained (`1 - Basic information`, `2 - Pricing & variations`, `3 - Shipping & supplier`); Create/Edit must align | 14 | Design D-16 frames show middle-dot headings; owner keeps existing Edit copy |
 | Session-local rows participate in search/category/sort views: `sessionLocalCreated` flag + `toFullListPlan` full-list query + cached default-page overlay with title search, category filter, shared sort comparator and combined pagination | 15A | Supersedes R7 accepted limitation for search/category/sort; default unfiltered page 2+ still uses server `skip=(page-1)*12` and does not include session rows |
 | Product-level session SKU uses the DummyJSON-style `CAT-BRD-TITLE-NNN` pattern (category/brand/title 3-letter codes + 3-digit session sequence; `BRD`/`PRD` fallbacks) | 16A | Supersedes `SKU-NEW-nnnn`; variation SKU rule `SKU-XXX-0000` unchanged |
 | Directory route files and private modules colocate under the `(directory)` route group; `/products/loading.tsx` scopes to `/products` and `/products/new` keeps its own loading boundary | 17A | Clean boundaries per owner request; `products/error.tsx` remains one parent boundary for both routes |
 | Validation follows the Feature 2 requirement only: title 3–100, required brand/category/description min 20, price > 0, integer stock ≥ 0, optional discount 0–99, SKU pattern and duplicate test, shipping positive numbers, fragile-conditional hazardous/min-10 notes; no extra max/decimal/optional-field rules | 18A | Owner audit clarification; supersedes earlier §5.2/§8.6/§10 extra constraints; RHF keeps numeric fields as strings with request-time number conversion and Category remains the existing API-fed listbox |
+| Server-origin update uses `PUT /products/{id}` per the Public API Integration list | 19A | Supersedes `PATCH /products/{id}`; optimistic cache patch mechanics, 20% simulated failure, rollback, Retry, toasts and session-local zero-network behavior unchanged; Phase 1/2/3 specs, README, AGENTS, MSW and E2E mocks synced |
 
 Phase 2 convention overrides to record (also in `AGENTS.md` task 12):
 
@@ -1952,7 +1953,7 @@ Phase 2 convention overrides to record (also in `AGENTS.md` task 12):
 | 3-letter SKU pattern `^SKU-[A-Z]{3}-[0-9]{4}$` everywhere | 3A | Phase 1 approved spec `{2,4}` pattern |
 | Topbar `New product` compact ButtonLink 132×36 at phone/tablet/desktop | 10A / D-9 | Phase 1 no-Topbar-action scope; touch-target 44px guideline has an explicit design exception for this compact header action |
 | Priming `GET /products?limit=12&skip=0` on `/products/new` mount | 13A | Phase 1 “one categories request per session, one list request per URL change” only for `/products`; this is a separate wizard-route read |
-| Session-created Edit/Delete make no HTTP request and use local 20% simulated failure | 12A, 9C | Phase 1 API-product PATCH/DELETE contract remains for API products; this local contract applies only to `isSessionLocal` rows |
+| Session-created Edit/Delete make no HTTP request and use local 20% simulated failure | 12A, 9C | Phase 1 API-product PUT/DELETE contract remains for API products; this local contract applies only to `isSessionLocal` rows |
 | Supplier wording retained on shared Step 3 Review heading with no supplier fields | 7A, 14 | Requirement title “Shipping & Supplier Details” has no supplier inputs; design frames use the wording |
 
 No unresolved reviewer findings are present when this table has no `pending` rows.
