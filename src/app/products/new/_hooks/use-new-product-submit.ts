@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { useRouter } from "next/navigation";
 
@@ -34,12 +34,14 @@ export function useNewProductSubmit({
   const router = useRouter();
   const pendingCreate = useAppSelector(selectPendingCreate);
   const [handoffPending, setHandoffPending] = useState(false);
+  const submittingRef = useRef(false);
   const isSubmitting = handoffPending || pendingCreate !== null;
   const isReadyToSave = primingSucceeded && pendingCreate === null && !handoffPending;
 
   function handleSubmit(values: ProductWizardFormValues): void {
-    if (!isReadyToSave || pendingCreate !== null || handoffPending) return;
+    if (!isReadyToSave || pendingCreate !== null || handoffPending || submittingRef.current) return;
     if (!productWizardSchema.isValidSync(values)) return;
+    submittingRef.current = true;
 
     const draft: ProductDraft = {
       schemaVersion: 1,

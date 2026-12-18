@@ -9,7 +9,11 @@ import { PRODUCT_DRAFT_STORAGE_KEY } from "@/constants/inventory";
 import { readProductDraft } from "@/lib/product-draft-storage";
 import { EMPTY_PRODUCT_FORM_VALUES, toProductRequest } from "@/lib/product-wizard-defaults";
 import type { ProductWizardFormValues } from "@/lib/product-wizard-schema";
-import { buildCreatedProduct, resetSessionProductSequenceForTests } from "@/lib/session-product";
+import {
+  allocateSessionIdentity,
+  buildCreatedProduct,
+  resetSessionProductSequenceForTests,
+} from "@/lib/session-product";
 import { makeStore } from "@/store";
 import type { AppStore } from "@/store";
 import { queueCreate } from "@/store/product-draft-slice";
@@ -226,5 +230,21 @@ describe("useNewProductSubmit", () => {
     expect(nav.push).toHaveBeenCalledTimes(1);
     expect(store.getState().draft.pendingCreate?.product.id).toBe(-1);
     expect(store.getState().draft.pendingCreate?.product.sku).toBe("HOM-LUM-DES-001");
+  });
+
+  it("guards a batched double submit so one handoff and one session identity are allocated", () => {
+    const { result, store } = renderSubmitHook({ primingSucceeded: true });
+
+    act(() => {
+      result.current.submit.handleSubmit(VALID_VALUES);
+      result.current.submit.handleSubmit(VALID_VALUES);
+    });
+
+    expect(nav.push).toHaveBeenCalledTimes(1);
+    expect(nav.push).toHaveBeenCalledWith("/products?page=1", { scroll: false });
+    expect(store.getState().draft.pendingCreate?.product.id).toBe(-1);
+    expect(store.getState().draft.pendingCreate?.product.sku).toBe("HOM-LUM-DES-001");
+    expect(allocateSessionIdentity(VALID_VALUES).id).toBe(-2);
+    expect(result.current.submit.isSubmitting).toBe(true);
   });
 });
