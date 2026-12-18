@@ -145,6 +145,7 @@ canonical:
 | `AGENTS.md` gate: `lint && typecheck && format:check && test && build && verify:security` | `verify` runs `lint && typecheck && format:check && test:coverage && build && verify:security` per owner decision 2A; `npm run test` keeps its coverage-free meaning |
 | Phase 2 §11 test plan: wizard submission integration coverage is split between `inventory-wizard.test.tsx` (no POST) and `inventory-create.test.tsx` (pre-seeded handoff) | Adds `src/app/products/new/inventory-wizard-submit.test.tsx` driving the blank wizard through Step 4 Save with MSW intercepting `POST /products/add`; existing suites remain unchanged |
 | Phase 1/2 dependency lists: no coverage package | Adds the devDependency `@vitest/coverage-v8@5.1.2` exact pin, matching `vitest@5.1.2` (§9.1); no runtime dependency changes |
+| Phase 3 §2 out-of-scope and T6: "no application behavior/source changes in Phase 3" | Owner-approved T6a exception (2026-12-18, decision 7A): the rapid double-click Save defect exposed by T6 is fixed in `src/app/products/new/_hooks/use-new-product-submit.ts` with a synchronous `submittingRef` guard plus a unit test; recorded in §12 row 6a and §13 |
 
 ## 3. Actors, roles and environments
 
@@ -913,7 +914,7 @@ environments beyond the existing jsdom default and the single node tooling file.
 | AC9 | Helper tests exist in `src/lib/product-wizard-validation.test.ts`, `src/lib/product-wizard-steps.test.ts`, `src/app/products/(directory)/_lib/product-thumb.test.ts` and `src/app/products/(directory)/_lib/sort-label.test.ts` covering the §8.6 cases, and any scoped helper file below the threshold causes additional cases in its existing suite |
 | AC10 | `npm run verify` runs `lint`, `typecheck`, `format:check`, `test:coverage`, `build`, `verify:security` in that order; `npm run test` remains a coverage-free script; `src/testing/tooling.test.ts` asserts the verify chain and coverage config; `AGENTS.md` and `README.md` document the new gate and coverage target |
 | AC11 | The full gate passes with actual output recorded: `npm run verify` exits 0; no test file contains `.skip` or `.only`; no new ESLint disable comments or `v8 ignore`/`istanbul ignore` comments are introduced |
-| AC12 | No application runtime code is modified: the diff touches only `package.json`, `package-lock.json`, `vitest.config.ts`, test files and `src/testing/**`, and docs (`AGENTS.md`, `README.md`, this spec). `next build` output and the client bundle are unchanged apart from lockfile metadata |
+| AC12 | No application runtime code is modified except the owner-approved T6a exception (decision 7A): the one-hook synchronous `submittingRef` guard in `src/app/products/new/_hooks/use-new-product-submit.ts` plus its unit test, recorded in §13. All other changes touch only `package.json`, `package-lock.json`, `vitest.config.ts`, test files, `src/testing/**` and docs (`AGENTS.md`, `README.md`, this spec); `next build` output and the client bundle are unchanged apart from lockfile metadata |
 | AC13 | Tests are deterministic: `Math.random` stubs and session sequence resets are restored per suite; `localStorage` and MSW request logs are cleaned after each test; the new suite passes when run alone (`npx vitest run src/app/products/new/inventory-wizard-submit.test.tsx`) and as part of the full suite, in both file orders; the observed `ProductsDirectory.test.tsx` GET-count flake is investigated and stabilized per §8.7 in T8, with three consecutive full-suite runs recorded |
 | AC14 | Performance budget met: `npm run test` ≤ 30 s (baseline 18.06 s); `npm run test:coverage` ≤ 90 s; both measured in the T1 baseline and the final verification and reported in the task output |
 | AC15 | Documentation is in sync: `AGENTS.md` gate lists `test:coverage`, the coverage scope/thresholds and the no-live-network rule; `README.md` scripts table and testing notes list `npm run test:coverage`; this spec's §13 review record is closed with the owner decisions recorded and `status: approved` |
@@ -1005,6 +1006,7 @@ runtime code.
 | 4 | Complete optimistic rollback state tests: cache-patch apply/undo, simulated failure boundaries/normalization, API helper error branches, and any unasserted hook rollback/retry branch | `src/store/api/cache-patch.test.ts`, `src/store/api/simulated-failure.test.ts`, `src/store/api/products-api.test.ts` (gap only), `src/app/products/(directory)/_hooks/use-product-mutations.test.tsx` (gap only) | AC5 (rollback part) | 1 |
 | 5 | Close helper-function test gaps from the baseline: new direct suites for wizard steps, product thumb helpers and sort label; extend existing `_lib`/`lib` helper suites only where the coverage report shows uncovered branches | `src/lib/product-wizard-steps.test.ts` (new), `src/app/products/(directory)/_lib/product-thumb.test.ts` (new), `src/app/products/(directory)/_lib/sort-label.test.ts` (new), plus existing helper test files listed in §6.3 only when the baseline shows a gap | AC9 (remaining helpers), AC3 partial | 1 |
 | 6 | Complete MSW handler contract coverage and add the wizard submission integration suite with failure overrides per owner 5A: POST echo/record/no-GET contract, setup guard assertion, blank Step 1 → Step 4 → Save flow, simulated/HTTP/network/priming failures, double-click | `src/testing/msw/handlers.test.ts`, `src/testing/tooling.test.ts` (setup option assertion), `src/app/products/new/inventory-wizard-submit.test.tsx` (new) | AC6, AC7, AC8, AC13 | 1 |
+| 6a | Owner-approved T6a exception (decision 7A): fix the rapid double-click Save defect exposed by T6 — add a synchronous `submittingRef` guard in `useNewProductSubmit` (checked after schema validation before draft write, identity allocation, queue and navigation) so batched clicks allocate one session identity, queue one handoff and navigate once; add the batched double-submit unit test; record the finding in §13 | `src/app/products/new/_hooks/use-new-product-submit.ts`, `src/app/products/new/_hooks/use-new-product-submit.test.tsx`, this spec | AC6, AC7, AC12 (owner-approved exception) | 6 |
 | 7 | Wire the coverage gate and document the testing contract per owner 2A: replace the `test` step in `verify` with `test:coverage`, update scripts/verify assertions, and record the gate, scope, thresholds and no-live-network rule in docs | `package.json`, `src/testing/tooling.test.ts`, `AGENTS.md`, `README.md` | AC10, AC15, AC14 partial | 1 |
 | 8 | Final verification and cleanup: run `npm run verify` (now with coverage), review `coverage/coverage-summary.json` against §6.1–§6.3, close any threshold gap with focused cases inside the owning task's files, stabilize the observed `ProductsDirectory.test.tsx` GET-count flake per §8.7, confirm durations against §9.7 and record three consecutive full-suite runs, remove any leftover scratch output; no new scope | Files with remaining coverage gaps reported by verification, `src/app/products/(directory)/_components/ProductsDirectory.test.tsx` (flake stabilization only), scratch cleanup; no new feature scope | AC3, AC11, AC12, AC13, AC14 | 1–7 |
 
@@ -1018,9 +1020,10 @@ start the next task.
 
 ## 13. Review record
 
-This spec is `approved`; the owner approved the owner decisions 1A–6A on 2026-12-18 and they are
-locked as the Phase 3 source of truth. Implementation tasks T1–T8 start only after each task's own
-overview approval, in order, under the task-gated delivery rules.
+This spec is `approved`; the owner approved owner decisions 1A–6A on 2026-12-18 and decision 7A
+(T6a exception) during T6, and they are locked as the Phase 3 source of truth. Implementation tasks
+T1–T8 (with T6a) start only after each task's own overview approval, in order, under the
+task-gated delivery rules.
 
 ### Owner decisions (locked 2026-12-18)
 
@@ -1032,13 +1035,17 @@ overview approval, in order, under the task-gated delivery rules.
 | **4A** Thresholds | ≥ 80% for statements, branches, functions and lines on the scoped aggregate; no per-file floor | Meets the Feature 3 "> 80%" target; avoids hand-waving over a single low-coverage helper |
 | **5A** MSW suite shape | New `inventory-wizard-submit.test.tsx` owning blank-wizard-through-Save and failure overrides; leave `inventory-create.test.tsx` as-is | One clear Feature 3 integration test; no duplicated handoff scenarios |
 | **6A** No app behavior changes in Phase 3 | Any exposed product defect becomes a blocking finding and spec amendment instead of an in-phase app patch | Keeps Phase 3 test-only and the commit history task-sized |
+| **7A** T6a rapid-submit exception | Approved 2026-12-18 during T6: fix the double-click Save re-entrancy defect with a synchronous `submittingRef` guard in `useNewProductSubmit`, a batched double-submit unit test and a §13 finding; supersedes the "no source changes" scope for this one defect only | Phase 3 stays test-only otherwise; defect is closed in T6a |
 
-### Reviewer self-check (draft)
+### Reviewer record
 
 | Reviewer | Severity | Finding | Resolution |
 |---|---|---|---|
 | frontend-senior | — | Draft authored against the live repository: 81 test files / 448 tests passing at 2026-12-18; `vitest.config.ts` has no coverage block; `@vitest/coverage-v8` absent from `node_modules`; `coverage/` already gitignored; no CI config present; MSW 3.0.11 uses `onUnhandledFrame`, not `onUnhandledRequest`, so `src/testing/setup.ts` is correct as written | No blocking findings. Owner approved decisions 1A–6A on 2026-12-18; status `approved` |
 | frontend-senior | Major (observed) | On 2026-12-18 three full-suite runs failed one test each in `ProductsDirectory.test.tsx` (three different create/delete tests) with the identical assertion: expected 2 GET log entries, received 5; the file passes in isolation (16/16) and one repeat full `npm run test` passed 81 files / 448 tests. This blocks AC13's determinism claim and may hide either leaked in-flight GETs from earlier tests or a real duplicate-request defect | Added to §8.7, §11 and task T8: diagnose leaked-request isolation vs genuine duplicate GETs; fix isolation without loosening the expected count, or amend as a blocking finding if app behavior is wrong. AC13 updated. This is a pre-existing issue, not introduced by this spec |
 
-No unresolved reviewer findings. The observed `ProductsDirectory.test.tsx` GET-count flake stays open
-for diagnosis and stabilization in task T8 as recorded above, per approved decision 6A.
+| frontend-senior (T6 verification) | Blocking | Rapid double-click on `Save product` (two batched clicks in one act) called `router.push` twice and consumed two session identities: `useNewProductSubmit.handleSubmit` guarded on render-scoped `pendingCreate`/`handoffPending` values that are stale before re-render (line 41), so each click passed, allocated an identity at line 54 and pushed at line 59; `queueCreate` kept only the first handoff | Fixed in T6a per approved decision 7A: added `submittingRef = useRef(false)` in `useNewProductSubmit`, checked in the guard and set after schema validation; new unit test asserts one push, one pending id `-1` and next sequence `-2`; T6 integration suite double-click test passes. §2 amendment, §12 row 6a, AC12 updated on 2026-12-18 |
+
+No unresolved reviewer findings. The T6a double-click defect is fixed and closed. The observed
+`ProductsDirectory.test.tsx` GET-count flake stays open for diagnosis and stabilization in task T8
+as recorded above.
