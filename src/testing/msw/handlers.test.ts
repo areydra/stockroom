@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { CATEGORY_FIXTURES } from "../fixtures/categories";
 import { PRODUCT_FIXTURES, PRODUCT_TOTAL } from "../fixtures/products";
 
-import { API_ORIGIN, getRequestRecords, resetRequestLog } from "./handlers";
+import { API_ORIGIN, getRequestRecords, handlers, resetRequestLog } from "./handlers";
 
 afterEach(() => {
   resetRequestLog();
@@ -80,6 +80,15 @@ describe("MSW contract handlers", () => {
       expect(record.search).not.toContain("sortBy");
       expect(record.search).not.toContain("order=");
     }
+  });
+
+  it("registers only a POST handler for the add endpoint and no GET handler", () => {
+    const addHandlers = handlers.filter(
+      (handler) => handler.info.path === `${API_ORIGIN}/products/add`,
+    );
+
+    expect(addHandlers.map((handler) => handler.info.method)).toEqual(["POST"]);
+    expect(addHandlers.some((handler) => handler.info.method === "GET")).toBe(false);
   });
 
   it("returns 201 with the partial echo for POST /products/add and records the body", async () => {

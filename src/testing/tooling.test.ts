@@ -71,6 +71,13 @@ describe("repo tooling contract", () => {
     });
   });
 
+  it("keeps unhandled MSW frames as errors in the test setup", () => {
+    const setup = readFileSync(path.join(root, "src/testing/setup.ts"), "utf8");
+
+    expect(setup).toContain('server.listen({ onUnhandledFrame: "error" })');
+    expect(setup).not.toContain("onUnhandledRequest");
+  });
+
   it("turns on the strict compiler flags", () => {
     const tsconfig = readJson("tsconfig.json");
     const compilerOptions = tsconfig.compilerOptions as Record<string, unknown>;
