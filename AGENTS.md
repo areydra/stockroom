@@ -2,19 +2,22 @@
 
 This repository follows the **Frontend Code Convention (React + Next.js Web)**
 (`conventions/frontend-web`, gbrain) together with the project specifications in
-`docs/specs/01-inventory-directory-and-real-time-sync.md` (Phase 1) and
-`docs/specs/02-multi-step-product-wizard.md` (Phase 2). Where a spec records an owner-approved
-override, the spec wins.
+`docs/specs/01-inventory-directory-and-real-time-sync.md` (Phase 1),
+`docs/specs/02-multi-step-product-wizard.md` (Phase 2) and
+`docs/specs/03-automated-unit-integration-testing.md` (Phase 3). Where a spec records an
+owner-approved override, the spec wins.
 
 ## Gates
 
 Run before reporting any task:
 
 ```bash
-npm run lint && npm run typecheck && npm run format:check && npm run test && npm run build && npm run verify:security
+npm run lint && npm run typecheck && npm run format:check && npm run test:coverage && npm run build && npm run verify:security
 ```
 
-`npm run verify` chains exactly those six commands. A task is not done until every command passes.
+`npm run verify` chains exactly those six commands. `npm run test` stays the fast coverage-free loop
+for local iteration; the gate runs `npm run test:coverage`, which enforces the scoped 80% coverage
+thresholds below. A task is not done until every command passes.
 
 Browser E2E is `npm run test:e2e` (Playwright; builds and starts the app on port 3100; use
 `npm run test:e2e -- --headed` to watch). Run it for E2E-touching work; docs-only tasks use the
@@ -58,6 +61,16 @@ six-command gate above.
   sequence). Variation SKUs keep the `SKU-XXX-0000` (`SKU_PATTERN`) rule.
 - Where the design file (`Stockroom.figcraft`) and the spec disagree, the spec governs logic,
   data and dynamic values; the figcraft file governs UI styling and layout measurements.
+- Coverage gate (Phase 3): `npm run test:coverage` enforces ≥ 80% statements, branches, functions and
+  lines on the scoped aggregate of `src/lib/**`, `src/store/**` and `src/app/products/**/_lib/**`,
+  excluding `src/lib/fonts.ts` and `**/*.test.{ts,tsx}`. There is no per-file floor. Reports are
+  written to the gitignored `coverage/` directory (`coverage-summary.json` is the machine-readable
+  totals file).
+- Integration tests never contact the live DummyJSON origin. The MSW node server in `src/testing/`
+  intercepts every request, `src/testing/setup.ts` starts it with
+  `server.listen({ onUnhandledFrame: "error" })` so unmocked requests fail, and only
+  `POST /products/add` is registered for the add path (`GET` on that origin path is 404 and is never
+  requested).
 
 ## Tooling compatibility pins
 

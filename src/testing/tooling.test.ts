@@ -40,14 +40,11 @@ describe("repo tooling contract", () => {
       expect(scripts[name], name).toBeTruthy();
     }
 
+    expect(scripts.test).toBe("vitest run");
     expect(scripts["test:coverage"]).toBe("vitest run --coverage");
-
-    expect(scripts.verify).toContain("npm run lint");
-    expect(scripts.verify).toContain("npm run typecheck");
-    expect(scripts.verify).toContain("npm run format:check");
-    expect(scripts.verify).toContain("npm run test");
-    expect(scripts.verify).toContain("npm run build");
-    expect(scripts.verify).toContain("npm run verify:security");
+    expect(scripts.verify).toBe(
+      "npm run lint && npm run typecheck && npm run format:check && npm run test:coverage && npm run build && npm run verify:security",
+    );
   });
 
   it("measures coverage on the validation, helper and Redux scope with 80 thresholds", () => {
