@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import { makeStore } from "@/store";
+import type { AppStore } from "@/store";
 import type { Product } from "@/types/product.types";
 
 import { patchProductCreate, patchProductDelete, patchProductUpdate } from "./cache-patch";
@@ -99,7 +100,103 @@ describe("patchProductUpdate", () => {
       productsApi.endpoints.getProductsByCategory.select({ slug: "beauty", limit: 12 })(
         store.getState(),
       ).data?.products,
-    ).toHaveLength(1);
+    ).toEqual([product()]);
+    expect(
+      productsApi.endpoints.getProductsByCategory.select({ slug: "beauty", limit: 12 })(
+        store.getState(),
+      ).data?.total,
+    ).toBe(1);
+  });
+
+  it("skips cached lists without the row and undo restores every affected list", async () => {
+    const store = makeStore();
+    await seed(store);
+    const second = product({
+      id: 2,
+      title: "Apple iPhone 15 Pro",
+      category: "smartphones",
+    });
+    await store.dispatch(
+      productsApi.util.upsertQueryData(
+        "getProductsByCategory",
+        { slug: "smartphones", limit: 12 },
+        page([second], 1),
+      ),
+    );
+    const next = product({ title: "Renamed", price: 12.5 });
+
+    const patch = patchProductUpdate(store, next);
+
+    const defaults = productsApi.endpoints.getProducts.select({ limit: 12 })(store.getState()).data;
+    expect(defaults?.products.map((item) => item.id)).toEqual([1, 2]);
+    expect(defaults?.products[0]).toEqual(next);
+    expect(defaults?.products[1]).toEqual(second);
+    expect(defaults?.total).toBe(20);
+    const search = productsApi.endpoints.searchProducts.select({ q: "essence", limit: 0 })(
+      store.getState(),
+    ).data;
+    expect(search?.products[0]).toEqual(next);
+    expect(search?.total).toBe(1);
+    const category = productsApi.endpoints.getProductsByCategory.select({
+      slug: "beauty",
+      limit: 12,
+    })(store.getState()).data;
+    expect(category?.products[0]).toEqual(next);
+    expect(category?.total).toBe(1);
+    const untouched = productsApi.endpoints.getProductsByCategory.select({
+      slug: "smartphones",
+      limit: 12,
+    })(store.getState()).data;
+    expect(untouched?.products).toEqual([second]);
+    expect(untouched?.total).toBe(1);
+
+    patch.undo();
+    expect(productsApi.endpoints.getProducts.select({ limit: 12 })(store.getState()).data).toEqual(
+      page([product(), second], 20),
+    );
+    expect(
+      productsApi.endpoints.searchProducts.select({ q: "essence", limit: 0 })(store.getState())
+        .data,
+    ).toEqual(page([product()], 1));
+    expect(
+      productsApi.endpoints.getProductsByCategory.select({ slug: "beauty", limit: 12 })(
+        store.getState(),
+      ).data,
+    ).toEqual(page([product()], 1));
+    expect(
+      productsApi.endpoints.getProductsByCategory.select({ slug: "smartphones", limit: 12 })(
+        store.getState(),
+      ).data,
+    ).toEqual(page([second], 1));
+  });
+
+  it("returns a safe no-op undo when the row is absent from every cached list", async () => {
+    const store = makeStore();
+    await seed(store);
+    const patch = patchProductUpdate(store, product({ id: 404, title: "Ghost product" }));
+
+    const before = productsApi.endpoints.getProducts.select({ limit: 12 })(store.getState()).data;
+    expect(before?.products.map((item) => item.id)).toEqual([1, 2]);
+    expect(before?.total).toBe(20);
+    expect(
+      productsApi.endpoints.searchProducts.select({ q: "essence", limit: 0 })(store.getState()).data
+        ?.products[0]?.title,
+    ).toBe("Essence Mascara Lash Princess");
+    expect(
+      productsApi.endpoints.getProductsByCategory.select({ slug: "beauty", limit: 12 })(
+        store.getState(),
+      ).data?.products[0]?.title,
+    ).toBe("Essence Mascara Lash Princess");
+
+    expect(() => patch.undo()).not.toThrow();
+    expect(
+      productsApi.endpoints.getProducts
+        .select({ limit: 12 })(store.getState())
+        .data?.products.map((item) => item.id),
+    ).toEqual([1, 2]);
+    expect(
+      productsApi.endpoints.getProducts.select({ limit: 12 })(store.getState()).data?.total,
+    ).toBe(20);
   });
 });
 
@@ -107,25 +204,53 @@ describe("patchProductDelete", () => {
   it("removes the product from every cached list and undo restores row, total and position", async () => {
     const store = makeStore();
     await seed(store);
+    const second = product({ id: 2, title: "Apple iPhone 15 Pro", category: "smartphones" });
+    await store.dispatch(
+      productsApi.util.upsertQueryData(
+        "getProductsByCategory",
+        { slug: "smartphones", limit: 12 },
+        page([second], 1),
+      ),
+    );
 
     const patch = patchProductDelete(store, 1);
     const list = productsApi.endpoints.getProducts.select({ limit: 12 })(store.getState()).data;
     expect(list?.products.map((item) => item.id)).toEqual([2]);
     expect(list?.total).toBe(19);
+    const search = productsApi.endpoints.searchProducts.select({ q: "essence", limit: 0 })(
+      store.getState(),
+    ).data;
+    expect(search?.products).toEqual([]);
+    expect(search?.total).toBe(0);
     expect(
-      productsApi.endpoints.searchProducts.select({ q: "essence", limit: 0 })(store.getState()).data
-        ?.total,
-    ).toBe(0);
+      productsApi.endpoints.getProductsByCategory.select({ slug: "beauty", limit: 12 })(
+        store.getState(),
+      ).data,
+    ).toEqual(page([], 0));
+    expect(
+      productsApi.endpoints.getProductsByCategory.select({ slug: "smartphones", limit: 12 })(
+        store.getState(),
+      ).data,
+    ).toEqual(page([second], 1));
 
     patch.undo();
     const restored = productsApi.endpoints.getProducts.select({ limit: 12 })(store.getState()).data;
     expect(restored?.products.map((item) => item.id)).toEqual([1, 2]);
     expect(restored?.total).toBe(20);
     expect(
+      productsApi.endpoints.searchProducts.select({ q: "essence", limit: 0 })(store.getState())
+        .data,
+    ).toEqual(page([product()], 1));
+    expect(
       productsApi.endpoints.getProductsByCategory.select({ slug: "beauty", limit: 12 })(
         store.getState(),
-      ).data?.total,
-    ).toBe(1);
+      ).data,
+    ).toEqual(page([product()], 1));
+    expect(
+      productsApi.endpoints.getProductsByCategory.select({ slug: "smartphones", limit: 12 })(
+        store.getState(),
+      ).data,
+    ).toEqual(page([second], 1));
   });
 
   it("handles negative session ids in update and delete patches", async () => {
@@ -156,6 +281,48 @@ describe("patchProductDelete", () => {
     ).toBe("Renamed local");
     update.undo();
     created.undo();
+  });
+
+  it("keeps a list total at zero when deleting a row from a cache already at zero", async () => {
+    const store = makeStore();
+    const item = product({ id: 5, title: "Floor Probe", category: "groceries" });
+    await store.dispatch(
+      productsApi.util.upsertQueryData(
+        "getProductsByCategory",
+        { slug: "groceries", limit: 12 },
+        page([item], 0),
+      ),
+    );
+
+    const patch = patchProductDelete(store, 5);
+    expect(
+      productsApi.endpoints.getProductsByCategory.select({ slug: "groceries", limit: 12 })(
+        store.getState(),
+      ).data,
+    ).toEqual(page([], 0));
+
+    patch.undo();
+    expect(
+      productsApi.endpoints.getProductsByCategory.select({ slug: "groceries", limit: 12 })(
+        store.getState(),
+      ).data,
+    ).toEqual(page([item], 0));
+  });
+
+  it("returns a safe no-op undo when deleting an id that is cached nowhere", async () => {
+    const store = makeStore();
+    await seed(store);
+
+    const patch = patchProductDelete(store, 999);
+    expect(
+      productsApi.endpoints.getProducts
+        .select({ limit: 12 })(store.getState())
+        .data?.products.map((item) => item.id),
+    ).toEqual([1, 2]);
+    expect(() => patch.undo()).not.toThrow();
+    expect(
+      productsApi.endpoints.getProducts.select({ limit: 12 })(store.getState()).data?.total,
+    ).toBe(20);
   });
 });
 
@@ -218,11 +385,119 @@ describe("patchProductCreate", () => {
         page([product()]),
       ),
     );
-    patchProductCreate(store, created);
+    const sortedPatch = patchProductCreate(store, created);
     expect(
       productsApi.endpoints.getProducts
         .select({ limit: 12, skip: 0, sortBy: "price", order: "asc" })(store.getState())
         .data?.products.map((item) => item.id),
     ).toEqual([1]);
+    expect(() => sortedPatch.undo()).not.toThrow();
+    expect(
+      productsApi.endpoints.getProducts
+        .select({ limit: 12, skip: 0, sortBy: "price", order: "asc" })(store.getState())
+        .data?.products.map((item) => item.id),
+    ).toEqual([1]);
+  });
+
+  it("prepends only to the default page and ignores limit, skip, sort and order variants", async () => {
+    const store = makeStore();
+    const first = product();
+    const second = product({ id: 2, title: "Apple iPhone 15 Pro", category: "smartphones" });
+    const local = product({ id: -1, sku: "BEA-BRD-PRO-001", isSessionLocal: true });
+    await store.dispatch(
+      productsApi.util.upsertQueryData("getProducts", { limit: 0 }, page([first], 1)),
+    );
+    await store.dispatch(
+      productsApi.util.upsertQueryData("getProducts", { limit: 12, skip: 12 }, page([second], 20)),
+    );
+    await store.dispatch(
+      productsApi.util.upsertQueryData(
+        "getProducts",
+        { limit: 12, skip: 0, sortBy: "price" },
+        page([first], 20),
+      ),
+    );
+    await store.dispatch(
+      productsApi.util.upsertQueryData(
+        "getProducts",
+        { limit: 12, skip: 0, order: "asc" },
+        page([first], 20),
+      ),
+    );
+    await store.dispatch(
+      productsApi.util.upsertQueryData("getProducts", { limit: 12, skip: 0 }, page([first], 20)),
+    );
+
+    const patch = patchProductCreate(store, local);
+
+    const defaults = productsApi.endpoints.getProducts.select({ limit: 12, skip: 0 })(
+      store.getState(),
+    ).data;
+    expect(defaults?.products.map((item) => item.id)).toEqual([-1, 1]);
+    expect(defaults?.total).toBe(21);
+    expect(productsApi.endpoints.getProducts.select({ limit: 0 })(store.getState()).data).toEqual(
+      page([first], 1),
+    );
+    expect(
+      productsApi.endpoints.getProducts.select({ limit: 12, skip: 12 })(store.getState()).data,
+    ).toEqual(page([second], 20));
+    expect(
+      productsApi.endpoints.getProducts.select({ limit: 12, skip: 0, sortBy: "price" })(
+        store.getState(),
+      ).data,
+    ).toEqual(page([first], 20));
+    expect(
+      productsApi.endpoints.getProducts.select({ limit: 12, skip: 0, order: "asc" })(
+        store.getState(),
+      ).data,
+    ).toEqual(page([first], 20));
+
+    patch.undo();
+    expect(
+      productsApi.endpoints.getProducts.select({ limit: 12, skip: 0 })(store.getState()).data,
+    ).toEqual(page([first], 20));
+  });
+});
+
+describe("cached list scanning", () => {
+  it("ignores non-list queries, empty entries and malformed page data", () => {
+    const local = product({ id: -1, sku: "BEA-BRD-PRO-001", isSessionLocal: true });
+    const store = {
+      getState: () => ({
+        api: {
+          queries: {
+            emptyEntry: undefined,
+            categories: { endpointName: "getCategories", originalArgs: undefined, data: [] },
+            nullData: {
+              endpointName: "getProducts",
+              originalArgs: { limit: 12 },
+              data: null,
+            },
+            stringData: {
+              endpointName: "getProducts",
+              originalArgs: { limit: 12 },
+              data: "bad payload",
+            },
+            nonArrayProducts: {
+              endpointName: "getProducts",
+              originalArgs: { limit: 12 },
+              data: { products: "nope", total: 0 },
+            },
+            nonNumberTotal: {
+              endpointName: "getProducts",
+              originalArgs: { limit: 12 },
+              data: { products: [], total: "0" },
+            },
+          },
+        },
+      }),
+      dispatch: () => {
+        throw new Error("No cached list entry should be dispatched");
+      },
+    } as unknown as AppStore;
+
+    expect(() => patchProductUpdate(store, product()).undo()).not.toThrow();
+    expect(() => patchProductCreate(store, local).undo()).not.toThrow();
+    expect(() => patchProductDelete(store, 1).undo()).not.toThrow();
   });
 });

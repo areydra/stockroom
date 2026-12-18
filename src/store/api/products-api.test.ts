@@ -163,6 +163,8 @@ describe("toDeleteProductResponse", () => {
       id: 9,
       title: "Missing id",
     });
+    expect(toDeleteProductResponse({}, 5)).toEqual({ id: 5, title: "" });
+    expect(toDeleteProductResponse({ id: 7, title: 42 }, 7)).toEqual({ id: 7, title: "" });
   });
 });
 

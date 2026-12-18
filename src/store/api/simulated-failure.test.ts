@@ -77,6 +77,27 @@ describe("normalizeApiError", () => {
     expect(normalizeApiError({ kind: "network" })).toEqual({ kind: "network" });
   });
 
+  it("keeps messages on typed http and network errors", () => {
+    expect(normalizeApiError({ kind: "http", status: 503, message: "Unavailable" })).toEqual({
+      kind: "http",
+      status: 503,
+      message: "Unavailable",
+    });
+    expect(normalizeApiError({ kind: "network", message: "Offline" })).toEqual({
+      kind: "network",
+      message: "Offline",
+    });
+  });
+
+  it("handles fetch statuses without an error message and parsing failures with one", () => {
+    expect(normalizeApiError({ status: "FETCH_ERROR" })).toEqual({ kind: "network" });
+    expect(normalizeApiError({ status: "TIMEOUT" })).toEqual({ kind: "network" });
+    expect(normalizeApiError({ status: "PARSING_ERROR", error: "Unexpected token" })).toEqual({
+      kind: "network",
+      message: "Unexpected token",
+    });
+  });
+
   it("falls back to a network error for anything unrecognised", () => {
     expect(normalizeApiError("boom")).toEqual({ kind: "network" });
     expect(normalizeApiError(null)).toEqual({ kind: "network" });
