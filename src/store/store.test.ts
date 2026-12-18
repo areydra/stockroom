@@ -12,11 +12,11 @@ import { makeStore } from "./index";
 import type { ProductDraft } from "./product-draft-slice";
 
 describe("store shape", () => {
-  it("has exactly the filters, ui, draft and api slices with their documented initial state", () => {
+  it("has exactly the filters, ui, draft, sessionEdits and api slices with their documented initial state", () => {
     const store = makeStore();
     const state = store.getState();
 
-    expect(Object.keys(state).sort()).toEqual(["api", "draft", "filters", "ui"]);
+    expect(Object.keys(state).sort()).toEqual(["api", "draft", "filters", "sessionEdits", "ui"]);
     expect(state.filters).toEqual({ search: "", category: null, sort: null, page: 1 });
     expect(state.ui).toEqual({ viewMode: "table" });
     expect(state.draft).toEqual({
@@ -24,6 +24,7 @@ describe("store shape", () => {
       pendingCreate: null,
       sessionLocalCreated: false,
     });
+    expect(state.sessionEdits).toEqual({ byId: {} });
     expect(state.api).toHaveProperty("queries");
     expect(state.api).toHaveProperty("mutations");
   });
@@ -44,7 +45,7 @@ describe("store shape", () => {
     expect(state.ui).toEqual({ viewMode: "cards" });
     expect(state.api.queries).toEqual({});
     expect(state.api.mutations).toEqual({});
-    expect(Object.keys(state).sort()).toEqual(["api", "draft", "filters", "ui"]);
+    expect(Object.keys(state).sort()).toEqual(["api", "draft", "filters", "sessionEdits", "ui"]);
   });
 
   it("wires draft actions into the composed store without touching other slices", () => {

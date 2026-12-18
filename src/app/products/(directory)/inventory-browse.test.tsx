@@ -341,7 +341,13 @@ describe("products route integration: browse flows", () => {
     const { store } = renderRoute();
     await screen.findByText("1–12 of 194");
 
-    expect(Object.keys(store.getState()).sort()).toEqual(["api", "draft", "filters", "ui"]);
+    expect(Object.keys(store.getState()).sort()).toEqual([
+      "api",
+      "draft",
+      "filters",
+      "sessionEdits",
+      "ui",
+    ]);
     expect(Object.keys(store.getState().filters).sort()).toEqual([
       "category",
       "page",

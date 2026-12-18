@@ -3,7 +3,7 @@ import { http, HttpResponse } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { makeStore } from "@/store";
-import { API_ORIGIN, getRequestRecords } from "@/testing/msw/handlers";
+import { API_ORIGIN, getRequestRecords, PRODUCT_BY_ID_PATH } from "@/testing/msw/handlers";
 import { server } from "@/testing/msw/server";
 import type { CreateProductRequest, RawProduct } from "@/types/product.types";
 
@@ -165,6 +165,35 @@ describe("toDeleteProductResponse", () => {
     });
     expect(toDeleteProductResponse({}, 5)).toEqual({ id: 5, title: "" });
     expect(toDeleteProductResponse({ id: 7, title: 42 }, 7)).toEqual({ id: 7, title: "" });
+  });
+});
+
+describe("getProduct", () => {
+  it("fetches GET /products/{id} and maps the raw product through toProduct", async () => {
+    const store = makeStore();
+    const product = await store.dispatch(productsApi.endpoints.getProduct.initiate(1)).unwrap();
+
+    expect(product).toMatchObject({
+      id: 1,
+      title: "Essence Mascara Lash Princess",
+      sku: "SKU-BE-0001",
+      variations: [],
+      requiresSpecialHandling: false,
+    });
+    expect(product).not.toHaveProperty("reviews");
+    expect(getRequestRecords()).toEqual([{ method: "GET", pathname: "/products/1", search: "" }]);
+  });
+
+  it("normalizes a missing single product as an HTTP error", async () => {
+    server.use(
+      http.get(PRODUCT_BY_ID_PATH, () =>
+        HttpResponse.json({ message: "Product with id '99999' not found" }, { status: 404 }),
+      ),
+    );
+    const store = makeStore();
+    const request = store.dispatch(productsApi.endpoints.getProduct.initiate(99999));
+
+    await expect(request.unwrap()).rejects.toMatchObject({ kind: "http", status: 404 });
   });
 });
 

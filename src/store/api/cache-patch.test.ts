@@ -82,6 +82,37 @@ describe("patchProductUpdate", () => {
     expect(restored?.products[0]?.title).toBe("Essence Mascara Lash Princess");
   });
 
+  it("updates an existing single-product detail cache entry and undo restores it", async () => {
+    const store = makeStore();
+    await seed(store);
+    const initial = product();
+    await store.dispatch(productsApi.util.upsertQueryData("getProduct", 1, initial));
+    const next = product({ title: "Renamed detail", price: 12.5 });
+
+    const patch = patchProductUpdate(store, next);
+
+    expect(productsApi.endpoints.getProduct.select(1)(store.getState()).data).toEqual(next);
+    patch.undo();
+    expect(productsApi.endpoints.getProduct.select(1)(store.getState()).data).toEqual(initial);
+  });
+
+  it("does not create a single-product detail cache entry when none exists", async () => {
+    const store = makeStore();
+    await seed(store);
+    const next = product({ title: "Renamed without detail" });
+
+    const patch = patchProductUpdate(store, next);
+
+    expect(productsApi.endpoints.getProduct.select(1)(store.getState()).data).toBeUndefined();
+    expect(productsApi.endpoints.getProduct.select(1)(store.getState()).status).toBe(
+      "uninitialized",
+    );
+    patch.undo();
+    expect(productsApi.endpoints.getProduct.select(1)(store.getState()).status).toBe(
+      "uninitialized",
+    );
+  });
+
   it("removes a row from category caches whose slug no longer matches and decrements total", async () => {
     const store = makeStore();
     await seed(store);

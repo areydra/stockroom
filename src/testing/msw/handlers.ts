@@ -6,6 +6,7 @@ import { CATEGORY_FIXTURES } from "../fixtures/categories";
 import { PRODUCT_FIXTURES } from "../fixtures/products";
 
 export const API_ORIGIN = "https://dummyjson.com";
+export const PRODUCT_BY_ID_PATH = /^https:\/\/dummyjson\.com\/products\/\d+$/;
 
 export type RequestRecord = {
   method: string;
@@ -113,6 +114,15 @@ export const handlers = [
     const params = new URL(request.url).searchParams;
     const sorted = sortList(PRODUCT_FIXTURES, params);
     return HttpResponse.json(paginate(sorted, params));
+  }),
+  http.get(PRODUCT_BY_ID_PATH, ({ request }) => {
+    recordRequest(request);
+    const id = Number(new URL(request.url).pathname.split("/").pop());
+    const existing = PRODUCT_FIXTURES.find((product) => product.id === id);
+    if (!existing) {
+      return HttpResponse.json({ message: `Product with id '${id}' not found` }, { status: 404 });
+    }
+    return HttpResponse.json(existing);
   }),
   http.put(`${API_ORIGIN}/products/:id`, async ({ request, params }) => {
     const body = (await request.json()) as Record<string, unknown>;

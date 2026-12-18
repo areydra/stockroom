@@ -92,6 +92,16 @@ function dispatchListUpdate(
   }
 }
 
+function hasCachedDetailEntry(store: AppStore, productId: number): boolean {
+  const entries = store.getState().api.queries;
+  for (const query of Object.values(entries)) {
+    if (!query) continue;
+    const raw = query as unknown as RawQueryEntry;
+    if (raw.endpointName === "getProduct" && raw.originalArgs === productId) return true;
+  }
+  return false;
+}
+
 function collectUndo(undos: (() => void)[]): CachePatch {
   return {
     undo() {
@@ -122,6 +132,15 @@ export function patchProductUpdate(store: AppStore, next: Product): CachePatch {
     });
 
     if (result.patches.length > 0) undos.push(() => result.undo());
+  }
+
+  if (hasCachedDetailEntry(store, next.id)) {
+    const detailResult = store.dispatch(
+      productsApi.util.updateQueryData("getProduct", next.id, (draft) => {
+        Object.assign(draft, next);
+      }),
+    );
+    if (detailResult.patches.length > 0) undos.push(() => detailResult.undo());
   }
 
   return collectUndo(undos);

@@ -175,6 +175,17 @@ export async function installMockApi(
 
     if (method === "GET") await delay(readDelayMs);
 
+    if (method === "GET" && /^\/products\/\d+$/.test(url.pathname)) {
+      const id = Number(url.pathname.split("/").pop());
+      const existing = products.find((product) => product.id === id);
+      if (!existing) {
+        await route.fulfill(jsonResponse(404, { message: `Product with id '${id}' not found` }));
+        return;
+      }
+      await route.fulfill(jsonResponse(200, existing));
+      return;
+    }
+
     if (method === "GET" && url.pathname === "/products/categories") {
       await route.fulfill(jsonResponse(200, CATEGORY_FIXTURES));
       return;

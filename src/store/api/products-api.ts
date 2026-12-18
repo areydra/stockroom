@@ -207,6 +207,10 @@ export const productsApi = createApi({
       query: () => "/products/categories",
       transformResponse: (response) => toCategories(response as RawCategory[]),
     }),
+    getProduct: builder.query<Product, number>({
+      query: (id) => `/products/${id}`,
+      transformResponse: (response) => toProduct(response as RawProduct),
+    }),
     updateProduct: builder.mutation<UpdateProductResponse, UpdateProductArgs>({
       queryFn: async ({ id, changes }, _api, _extra, baseQuery) => {
         if (drawMutationFailure()) {
@@ -267,6 +271,8 @@ export const {
   useSearchProductsQuery,
   useGetProductsByCategoryQuery,
   useGetCategoriesQuery,
+  useGetProductQuery,
+  useLazyGetProductQuery,
   useUpdateProductMutation,
   useDeleteProductMutation,
   useCreateProductMutation,

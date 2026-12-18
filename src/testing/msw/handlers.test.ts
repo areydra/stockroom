@@ -43,6 +43,20 @@ describe("MSW contract handlers", () => {
     expect(body.total).toBe(0);
   });
 
+  it("returns a single product by id and 404 for unknown ids", async () => {
+    const response = await fetch(`${API_ORIGIN}/products/1`);
+    const product = (await response.json()) as { id: number; title: string; reviews?: unknown[] };
+    expect(response.status).toBe(200);
+    expect(product.id).toBe(1);
+    expect(product.reviews?.length).toBeGreaterThan(0);
+    expect(getRequestRecords()).toEqual([{ method: "GET", pathname: "/products/1", search: "" }]);
+
+    resetRequestLog();
+    const missing = await fetch(`${API_ORIGIN}/products/99999`);
+    expect(missing.status).toBe(404);
+    expect(await missing.json()).toEqual({ message: "Product with id '99999' not found" });
+  });
+
   it("records structured PUT request bodies and returns 404 for unknown ids", async () => {
     const patchResponse = await fetch(`${API_ORIGIN}/products/1`, {
       method: "PUT",

@@ -25,6 +25,7 @@ import type {
 } from "@/store/api/products-api";
 import { simulateSessionMutation } from "@/store/api/simulated-failure";
 import { completeCreate } from "@/store/product-draft-slice";
+import { recordSessionEdit } from "@/store/session-edits-slice";
 import { useAppStore } from "@/store/typed-hooks";
 import type {
   CreateProductRequest,
@@ -74,6 +75,9 @@ async function runUpdateAttempt(
         })
       : runtime.updateProductRequest({ id: product.id, changes: request }));
     runtime.clearPending(product.id);
+    if (!product.isSessionLocal) {
+      runtime.store.dispatch(recordSessionEdit(optimistic));
+    }
     if (fromRetry) runtime.toast.dismiss();
     runtime.toast.enqueue({
       tone: "success",
