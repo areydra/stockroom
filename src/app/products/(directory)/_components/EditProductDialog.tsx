@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { Icon } from "@/components/Icon";
 import { ProductWizardForm } from "@/components/products/ProductWizardForm";
@@ -14,6 +14,8 @@ import { productToFormDefaults, toProductRequest } from "@/lib/product-wizard-de
 import type { ProductWizardFormValues, ProductWizardStep } from "@/lib/product-wizard-schema";
 import type { Product, UpdateProductRequest } from "@/types/product.types";
 
+import { useDialogCloseTransition } from "../_hooks/use-dialog-close-transition";
+
 export type EditProductDialogProps = {
   product: Product;
   onClose: () => void;
@@ -24,7 +26,6 @@ export function EditProductDialog({ product, onClose, onSave }: EditProductDialo
   const [step, setStep] = useState<ProductWizardStep>(1);
   const [isDesktop, setIsDesktop] = useState(false);
   const [dialogHeight, setDialogHeight] = useState<number | null>(null);
-  const [closing, setClosing] = useState(false);
   const { categories } = useProductCategories();
   const methods = useProductWizardForm({
     mode: "edit",
@@ -34,9 +35,7 @@ export function EditProductDialog({ product, onClose, onSave }: EditProductDialo
   const titleId = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
-  const closeTimeoutRef = useRef<number | null>(null);
-  const closeFinishedRef = useRef(false);
-  const pendingCloseActionRef = useRef<(() => void) | null>(null);
+  const { closing, requestClose, handleDialogAnimationEnd } = useDialogCloseTransition(onClose);
 
   useEffect(function focusEditHeading() {
     headingRef.current?.focus();
@@ -74,59 +73,6 @@ export function EditProductDialog({ product, onClose, onSave }: EditProductDialo
     },
     [isDesktop, step],
   );
-
-  const finishClose = useCallback(function finishClose() {
-    if (closeFinishedRef.current) return;
-    closeFinishedRef.current = true;
-    if (closeTimeoutRef.current !== null) {
-      window.clearTimeout(closeTimeoutRef.current);
-      closeTimeoutRef.current = null;
-    }
-    const action = pendingCloseActionRef.current;
-    pendingCloseActionRef.current = null;
-    action?.();
-  }, []);
-
-  const requestClose = useCallback(
-    function requestClose(action?: () => void) {
-      if (closing || closeFinishedRef.current) return;
-      pendingCloseActionRef.current = action ?? onClose;
-      const animationsSupported =
-        typeof HTMLDialogElement !== "undefined" &&
-        typeof HTMLDialogElement.prototype.getAnimations === "function";
-      const mediaAvailable =
-        typeof window !== "undefined" && typeof window.matchMedia === "function";
-      if (
-        !animationsSupported ||
-        !mediaAvailable ||
-        window.matchMedia("(prefers-reduced-motion: reduce)").matches
-      ) {
-        finishClose();
-        return;
-      }
-      setClosing(true);
-      closeTimeoutRef.current = window.setTimeout(function finishAfterTimeout() {
-        finishClose();
-      }, 260);
-    },
-    [closing, finishClose, onClose],
-  );
-
-  const handleDialogAnimationEnd = useCallback(
-    function handleDialogAnimationEnd() {
-      if (closing) finishClose();
-    },
-    [closing, finishClose],
-  );
-
-  useEffect(function clearCloseTimeoutOnUnmount() {
-    return () => {
-      if (closeTimeoutRef.current !== null) {
-        window.clearTimeout(closeTimeoutRef.current);
-        closeTimeoutRef.current = null;
-      }
-    };
-  }, []);
 
   const categoryLabel = getCategoryLabelForValue(watchedCategory, categories);
   const dialogStyle =
