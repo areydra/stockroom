@@ -87,6 +87,33 @@ describe("buildCategoryOptions", () => {
     ]);
     expect(buildCategoryOptions(undefined, "")).toEqual([{ value: null, label: "All categories" }]);
   });
+
+  it("orders categories with equal display names by slug", () => {
+    const tied: Category[] = [
+      {
+        slug: "z-same",
+        name: "Same",
+        url: "https://dummyjson.com/products/category/z-same",
+      },
+      {
+        slug: "a-same",
+        name: "Same",
+        url: "https://dummyjson.com/products/category/a-same",
+      },
+      {
+        slug: "m-same",
+        name: "Same",
+        url: "https://dummyjson.com/products/category/m-same",
+      },
+    ];
+
+    expect(buildCategoryOptions(tied, "").map((option) => option.value)).toEqual([
+      null,
+      "a-same",
+      "m-same",
+      "z-same",
+    ]);
+  });
 });
 
 describe("getCategoryLabelForValue", () => {

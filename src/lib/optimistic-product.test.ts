@@ -91,4 +91,12 @@ describe("buildOptimisticProduct", () => {
     expect(next.hazardousMaterialDisclaimer).toBe(true);
     expect(next.specialShippingNotes).toBe("Keep upright and handle in");
   });
+
+  it("defaults shipping notes to empty when special handling is enabled without notes", () => {
+    const next = buildOptimisticProduct(previous, request({ requiresSpecialHandling: true }));
+
+    expect(next.requiresSpecialHandling).toBe(true);
+    expect(next.hazardousMaterialDisclaimer).toBe(true);
+    expect(next.specialShippingNotes).toBe("");
+  });
 });

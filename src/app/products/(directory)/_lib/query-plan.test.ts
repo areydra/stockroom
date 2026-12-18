@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { FiltersState, Product, SortValue } from "@/types/product.types";
 
-import { applyClientStage, buildQueryPlan, toFullListPlan } from "./query-plan";
+import { applyClientStage, buildQueryPlan, toFullListPlan, type QueryPlan } from "./query-plan";
 
 function filters(overrides: Partial<FiltersState> = {}): FiltersState {
   return { search: "", category: null, sort: null, page: 1, ...overrides };
@@ -61,6 +61,19 @@ describe("buildQueryPlan: server cases", () => {
     });
     expect(buildQueryPlan(filters({ category: "smartphones" })).args).not.toHaveProperty("sortBy");
     expect(buildQueryPlan(filters({ category: "smartphones" })).args).not.toHaveProperty("order");
+  });
+
+  it("treats all and whitespace categories as no category", () => {
+    expect(buildQueryPlan(filters({ category: "all" }))).toEqual({
+      endpoint: "getProducts",
+      args: { limit: 12, skip: 0 },
+      mode: "server",
+    });
+    expect(buildQueryPlan(filters({ category: "   " }))).toEqual({
+      endpoint: "getProducts",
+      args: { limit: 12, skip: 0 },
+      mode: "server",
+    });
   });
 
   it("uses server sort for sort only and maps every sort value", () => {
@@ -169,6 +182,42 @@ describe("toFullListPlan", () => {
     expect(toFullListPlan(original).args).not.toHaveProperty("skip");
   });
 
+  it("expands the default server list plan without adding sort fields", () => {
+    const expanded = toFullListPlan(buildQueryPlan(filters()));
+
+    expect(expanded).toEqual({
+      endpoint: "getProducts",
+      args: { limit: 0 },
+      mode: "client",
+    });
+    expect(expanded.args).not.toHaveProperty("sortBy");
+    expect(expanded.args).not.toHaveProperty("order");
+  });
+
+  it("keeps only the defined sort field for partial server plans", () => {
+    const sortByOnly: QueryPlan = {
+      endpoint: "getProducts",
+      args: { limit: 12, skip: 0, sortBy: "price" },
+      mode: "server",
+    };
+    expect(toFullListPlan(sortByOnly)).toEqual({
+      endpoint: "getProducts",
+      args: { limit: 0, sortBy: "price" },
+      mode: "client",
+    });
+
+    const orderOnly: QueryPlan = {
+      endpoint: "getProducts",
+      args: { limit: 12, skip: 0, order: "desc" },
+      mode: "server",
+    };
+    expect(toFullListPlan(orderOnly)).toEqual({
+      endpoint: "getProducts",
+      args: { limit: 0, order: "desc" },
+      mode: "client",
+    });
+  });
+
   it("returns existing client-mode plans unchanged", () => {
     const plan = buildQueryPlan(
       filters({ search: "phone", category: "smartphones", sort: "title_asc", page: 4 }),
@@ -232,6 +281,13 @@ describe("applyClientStage", () => {
     );
     expect(pageThree.products).toEqual([]);
     expect(pageThree.total).toBe(14);
+  });
+
+  it("treats all and whitespace categories as no filter in client stage", () => {
+    expect(
+      applyClientStage(items, filters({ category: "all" })).products.map((item) => item.id),
+    ).toEqual([1, 2, 3]);
+    expect(applyClientStage(items, filters({ category: "  " })).total).toBe(3);
   });
 
   it("returns an empty page and zero total when nothing matches", () => {

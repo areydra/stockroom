@@ -71,4 +71,27 @@ describe("mergeSessionOverlayProducts", () => {
     expect(session.map((item) => item.id)).toEqual([-1]);
     expect(server.map((item) => item.id)).toEqual([1, -1, 2]);
   });
+
+  it("keeps the first duplicate when session rows or server rows repeat an id", () => {
+    const session = [
+      product({ id: -1, title: "Session First", isSessionLocal: true }),
+      product({ id: -1, title: "Session Duplicate", isSessionLocal: true }),
+      product({ id: -2, title: "Session Second", isSessionLocal: true }),
+    ];
+    const server = [
+      product({ id: 1, title: "Server One" }),
+      product({ id: 1, title: "Server Duplicate" }),
+      product({ id: 2, title: "Server Two" }),
+    ];
+
+    const merged = mergeSessionOverlayProducts(session, server);
+
+    expect(merged.map((item) => item.id)).toEqual([-1, -2, 1, 2]);
+    expect(merged.map((item) => item.title)).toEqual([
+      "Session First",
+      "Session Second",
+      "Server One",
+      "Server Two",
+    ]);
+  });
 });
