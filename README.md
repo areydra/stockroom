@@ -27,6 +27,7 @@ loading skeletons, and session-edit overlays.
   - [Stack](#stack)
   - [Project structure](#project-structure)
   - [Why ?page=1 is always in the URL](#why-page1-is-always-in-the-url)
+  - [Why 12 products per page](#why-12-products-per-page)
 - [Technical Rationale & Architecture Questions](#technical-rationale--architecture-questions)
   - [Race Condition Handling](#race-condition-handling--rapid-search-typing-with-async-requests)
   - [State Distribution Boundaries](#state-distribution-boundaries--redux-toolkit-rtk-query-cache-react-hook-form)
@@ -213,6 +214,13 @@ explicit page 1.
 links and the `/products?page=1` create handoff all use the same canonical URL shape. Visiting
 `/products` directly (or with an invalid `page` value) still works: the page falls back to 1 and
 the URL is normalized to `?page=1`.
+
+### Why 12 products per page
+
+`PAGE_SIZE = 12` in `src/constants/inventory.ts` is chosen for the UI layout: the card view uses a
+three-column grid on desktop (`grid-cols-1 md:grid-cols-2 lg:grid-cols-3`), so 12 cards fill **four
+complete rows** with no partial trailing row. The same page size drives the table view, loading
+skeletons, pagination and the DummyJSON request `limit`, keeping every view consistent.
 
 ## Technical Rationale & Architecture Questions
 
