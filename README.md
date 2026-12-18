@@ -7,7 +7,10 @@ adds `/products/new`: a four-step Product Wizard with autosaved drafts, Resume/D
 product creation, session-local edit/delete, derived `CAT-BRD-TITLE-NNN` SKUs and session overlay
 for search, category and sort. Phase 3 adds the automated unit and integration test gate: Vitest v8
 coverage with 80% thresholds on the validation, helper and Redux scope, React Testing Library
-component flows and MSW-backed interception of `POST /products/add`.
+component flows and MSW-backed interception of `POST /products/add`. The directory also has a
+read-only Product preview dialog opened from the eye button beside Edit: server-origin products
+fetch fresh `GET /products/{id}` on every preview open, session-local rows render from cache, and
+the existing Edit flow stays cache-prefilled without single-product GETs.
 
 ## Stack
 
@@ -81,6 +84,17 @@ wizard draft in localStorage:
 - Session-local create/edit/delete update the RTK Query cache in memory (no POST handoff for edits;
   no PUT or DELETE for session rows) and overlay onto search/category/sort via full-list
   `limit=0` queries. A reload resets session rows and returns the 194 server products.
+- The eye action button opens the read-only Product preview dialog immediately with all create/edit
+  fields and no stepper or edit actions. A fulfilled `getProduct` detail cache entry opens the
+  dialog immediately with cached data (second preview open = zero GET, no skeleton); a cache miss
+  shows the review-shaped loading skeleton while fetching `GET /products/{id}`. Session-local rows
+  render from cache at once, closing during the load ignores late responses, and failure closes
+  the dialog and uses the error Toast with Retry. Edit saves patch an existing detail cache entry
+  optimistically with rollback/Retry (updated preview, zero GET) but never seed an absent entry
+  (preview still fetches); a successful server-origin edit also records an in-memory session
+  overlay that preview applies over fetched/cached server data (edit B fetches with skeleton then
+  shows session values matching the list); Edit remains cache-prefilled with no single-product GET.
+  Preview matches Edit's sheet/dialog enter/exit animation and reduced-motion close behavior.
 - Server-origin product edit/delete keep the Phase 1 PUT/DELETE flows with the same simulated
   failure and Retry behavior.
 

@@ -144,6 +144,7 @@ canonical:
 | §8.4 Topbar has no `New product` button | Topbar carries the compact New product action per design D-9 (owner 10A) |
 | §8.5 copy / Topbar rule (Edit-only copy, no wizard/resume/priming copy) and mobile drawer-only filter rule | Phase 2 adds create wizard/Resume/priming/session copy and the Topbar New product link; all other Phase 1 copy/rules stay canonical |
 | §5.3 / §8.2 request model: one categories request per session, one list request per URL change | `/products/new` additionally primes `getProducts({ limit: 12, skip: 0 })` on mount (owner 13A); no extra directory requests are added |
+| §8.1 / §4.6 Edit dialog contract: Edit is the only read surface beyond directory queries | Owner 20A adds the read-only Product preview dialog opened from the new eye action; 21A adds RTK Query detail caching: fulfilled `getProduct` cache opens immediately with no GET/skeleton, cache miss fetches with skeleton, edit patches existing detail cache only, and Edit stays cache-prefilled with zero GET; preview has no stepper/edit actions and failure uses the existing error Toast + Retry |
 
 ## 3. Users, roles and permissions
 
@@ -755,7 +756,8 @@ sequenceDiagram
 
 `/products` keeps every endpoint, query argument, cache key and error rule in Phase 1 §5:
 `GET /products`, `GET /products/search`, `GET /products/category/{slug}`,
-`GET /products/categories`, `PUT /products/{id}`, `DELETE /products/{id}`, base URL
+`GET /products/categories`, `GET /products/{id}` (read-only preview for server-origin rows),
+`PUT /products/{id}`, `DELETE /products/{id}`, base URL
 `https://dummyjson.com`, and `keepUnusedDataFor: 86400` with no tag invalidation. No changes are
 made to the directory's fetch plan, three-way sync, pagination, optimistic update/delete for API
 products or its error copy. The only additions are the `createProduct` mutation, the priming read
@@ -911,14 +913,16 @@ products; `toCreateProductRequest` converts Step 1–4 form strings to numeric `
 
 ### 6.3 Redux state and localStorage draft
 
-The store gains one slice; `configureStore` becomes
-`{ filters: filtersReducer, ui: uiReducer, draft: productDraftReducer, api: productsApi.reducer }`
+The store carries Phase 1's slices plus the `draft` slice and the in-memory `sessionEdits` overlay;
+`configureStore` becomes
+`{ filters: filtersReducer, ui: uiReducer, draft: productDraftReducer, sessionEdits: sessionEditsReducer, api: productsApi.reducer }`
 in `src/store/index.ts`.
 
 | Store key / storage | Shape | Owner | Persistence |
 |---|---|---|---|
 | Redux `draft` | `{ savedDraft: ProductDraft \| null; pendingCreate: PendingCreate \| null; sessionLocalCreated: boolean }`, initial `{ savedDraft: null, pendingCreate: null, sessionLocalCreated: false }` | `src/store/product-draft-slice.ts` via `createSlice` | `savedDraft` is mirrored to localStorage; `pendingCreate` is a one-way handoff to ProductsDirectory and is cleared immediately on consumption; `sessionLocalCreated` is memory-only, set true by `completeCreate()`, never cleared by local edit/delete/discard/pending clear, and resets on reload |
 | `localStorage` `stockroom.product-draft.v1` | JSON `ProductDraft` exactly `{ schemaVersion: 1, values, currentStep, savedAt }` | `src/lib/product-draft-storage.ts` (read/write/clear and structural Yup schema) | Same-origin browser storage; no expiry; one draft; overwritten on each autosave; removed on Discard, on exact blank defaults at Step 1, on successful create, and on invalid/old-version read |
+| Redux `sessionEdits` | `{ byId: Record<number, Product> }`, initial `{ byId: {} }`, records successful server-origin optimistic edits by product id (owner 22A) | `src/store/session-edits-slice.ts` via `createSlice` | Memory-only; resets on reload; preview merges the stored overlay over fetched/cached server detail |
 | Redux `filters`, `ui`, `api` | Unchanged Phase 1 shapes | Phase 1 files | Phase 1 (memory; `api` cache `keepUnusedDataFor: 86400`) |
 
 `product-draft-slice.ts` reducers: `hydrateDraft(state, PayloadAction<ProductDraft | null>)` sets
@@ -1944,6 +1948,9 @@ Owner decisions locked for Phase 2 (source of truth; recorded here and in `AGENT
 | Directory route files and private modules colocate under the `(directory)` route group; `/products/loading.tsx` scopes to `/products` and `/products/new` keeps its own loading boundary | 17A | Clean boundaries per owner request; `products/error.tsx` remains one parent boundary for both routes |
 | Validation follows the Feature 2 requirement only: title 3–100, required brand/category/description min 20, price > 0, integer stock ≥ 0, optional discount 0–99, SKU pattern and duplicate test, shipping positive numbers, fragile-conditional hazardous/min-10 notes; no extra max/decimal/optional-field rules | 18A | Owner audit clarification; supersedes earlier §5.2/§8.6/§10 extra constraints; RHF keeps numeric fields as strings with request-time number conversion and Category remains the existing API-fed listbox |
 | Server-origin update uses `PUT /products/{id}` per the Public API Integration list | 19A | Supersedes `PATCH /products/{id}`; optimistic cache patch mechanics, 20% simulated failure, rollback, Retry, toasts and session-local zero-network behavior unchanged; Phase 1/2/3 specs, README, AGENTS, MSW and E2E mocks synced |
+| Product preview dialog (eye action left of pencil): read-only all-field review with no stepper or edit actions; server-origin preview fetches fresh `GET /products/{id}` every open, session-local uses cache | 20A | Edit flow remains cache-prefilled with zero GET; preview load failure uses existing error Toast + Retry; action group is eye/pencil/trash 132×44 with names `View <title>`/`Edit <title>`/`Delete <title>`; Phase 1/2/3 specs, README and AGENTS synced |
+| Product detail caching (RTK Query `getProduct`): fulfilled cache opens immediately with zero GET/no skeleton; cache miss fetches with skeleton; edit save patches an existing detail cache entry with undo/Retry but does not seed absent entries | 21A | Supersedes 20A source rule of fresh GET every open; edit A after preview shows updated detail without GET, edit B without cached detail fetches on preview; failure/Retry and session-local preview rules unchanged; Phase 1/2/3 specs, README and AGENTS synced |
+| Session edit overlay: successful server-origin edits record optimistic product in memory; preview reads merge `{ ...serverProduct, ...sessionEdit }` for fresh fetches and cache hits so session values win while cache-miss B still fetches | 22A | Fixes preview/list mismatch after edit B; failed/rolled-back edits do not record, Retry success records, overlay resets on reload; Phase 1/2/3 specs, README and AGENTS synced |
 
 Phase 2 convention overrides to record (also in `AGENTS.md` task 12):
 

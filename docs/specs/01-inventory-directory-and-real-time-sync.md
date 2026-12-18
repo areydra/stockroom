@@ -55,6 +55,9 @@ GitHub repository.
   Pricing & stock → Shipping → Review → Save changes), including RHF + Yup validation, repeatable
   Variations, conditional fragile handling, review cards and Edit links. Create `/products/new`,
   draft save/resume and the "New product" button are out of scope.
+- Read-only Product preview dialog opened from the eye action button: same all-field review content
+  as Edit/Create without stepper or edit actions; server-origin products fetch fresh
+  `GET /products/{id}` on every open while session-local products render from cache (owner 20A).
 - Optimistic delete with confirmation dialog; optimistic update; 20% simulated failure on PUT and
   DELETE only; rollback with `patch.undo()`; error toast with Retry; session-local cache semantics.
 - Design tokens, layout measurements, typography, spacing, radius, shadows, icons and responsive
@@ -577,6 +580,7 @@ sequenceDiagram
   participant Form as ProductWizardForm · React Hook Form + Yup
   participant Cache as Product cache · RTK Query in Redux
   participant API as DummyJSON REST API
+  participant Overlay as Session edits overlay · Redux Toolkit sessionEdits slice
   participant Toast as Toast · local React queue
 
   Ops->>Dialog: Click pencil for a server product
@@ -596,18 +600,20 @@ sequenceDiagram
     Form-->>Ops: Jump to first invalid step, focus first invalid field and send no PUT
   else Validation passes
     Form->>Dialog: Close dialog
-    Form->>Cache: patchProductUpdate snapshots cache and applies optimistic values
+    Form->>Cache: patchProductUpdate snapshots cached lists and any existing getProduct detail and applies optimistic values
     Cache-->>Ops: Show updated values and Saving badge
     alt Simulated failure draw below 0.2 or HTTP or network failure
-      Cache->>Cache: Roll back cache via patch.undo
+      Cache->>Cache: Roll back cached lists and existing detail cache via patch.undo
+      Note over Overlay: Failed or rolled-back edits leave the session overlay unchanged
       Toast-->>Ops: Show Couldn't update product toast for 8 seconds with Retry
       opt Operator clicks Retry
-        Toast->>Cache: Reapply optimistic patch and repeat PUT with fresh Math.random draw
+        Toast->>Cache: Reapply optimistic patch to cached lists and existing detail cache and repeat PUT with fresh Math.random draw
       end
     else Success
       Cache->>API: PUT /products/{id} with UpdateProductRequest
       API-->>Cache: Return 200 updated product
       Cache->>Cache: Keep optimistic values and resolve Saving badge
+      Form->>Overlay: Dispatch recordSessionEdit optimistic product for preview overlay
       Toast-->>Ops: Show Product updated toast for 4 seconds
     end
   end
@@ -718,6 +724,102 @@ sequenceDiagram
   end
 ```
 
+### 4.9 Product preview dialog (read-only, owner 20A/21A/22A)
+
+1. Every row, phone row and card action group renders three 44×44 icon buttons in order eye →
+   pencil → trash: accessible names `View <title>`, `Edit <title>`, `Delete <title>`. The eye opens
+   `ProductPreviewDialog`; the action pill is 132×44. Pencil/trash keep the Edit/Delete flows in
+   §4.6/§4.7 unchanged.
+2. The preview uses the same `ModalDialog` shell as Edit: heading `Product preview`, subtitle
+   `<sku> - <category name>` (skeleton bar while loading), close button `Close product preview`.
+   Its single scrolling body renders the shared review sections (Basic information, Pricing &
+   variations, Shipping & supplier) with every create/edit field, **no stepper**, no form inputs,
+   no Edit buttons and no Cancel/Save actions. Focus moves to the heading on open, is trapped, and
+   Escape/X closes back to the eye trigger.
+3. Loading and cache: RTK Query caches `getProduct` by id (global `keepUnusedDataFor: 86400`).
+   For a server-origin product with a fulfilled detail cache entry, the dialog opens immediately
+   with that cached data (no GET, no skeleton). On a cache miss, the dialog opens immediately with
+   `aria-busy` skeleton geometry matching all three review sections (`ProductPreviewSkeleton`,
+   `role="status"` `Loading product preview...`, subtitle skeleton), fetches `GET /products/{id}`,
+   and swaps to the fresh product once it resolves. The close button/Escape work during loading;
+   closing bumps the preview request id so a late response cannot reopen or mutate the closed
+   dialog. Session-local previews skip the skeleton and show cached row values immediately.
+4. Preview uses the same enter/exit animation and close lifecycle as Edit: sheet slides up/down
+   on phone, dialog fades in/out on desktop (200/160 ms; 260 ms fallback timeout); closing state
+   sets `data-dialog-state="closing"` and blocks pointer events until the exit animation ends or
+   the reduced-motion fast path closes immediately; the parent close callback and eye-trigger
+   focus restore run once after that transition.
+5. Data and session overlay: a session-local product renders the cached row with zero HTTP. A
+   server-origin product requests `GET /products/{id}` only when no fulfilled detail cache entry
+   exists; the response is mapped with `toProduct` and stored in the RTK Query `getProduct` cache.
+   Reopening the same product in the same session is a cache hit (zero GET, no skeleton); cache
+   expiry or reload returns to the cache-miss fetch. A successful server-origin edit records the
+   optimistic product in the in-memory `sessionEdits` slice; preview reads (both a fresh cache-miss
+   response and a cached detail hit) merge `{ ...serverProduct, ...sessionEdit }` so session
+   values win while the fetch still happens on cache miss. Unedited products have no overlay and
+   continue to show fresh server values. The overlay lives only in Redux memory and resets on
+   reload. Repeated clicks race latest-request-wins.
+6. Failure: a non-2xx or network GET clears the loading preview and shows the existing dark error
+   toast `Couldn't load product` / `Check your connection and try again.` with `Retry`; no stale data
+   is shown and no PUT/DELETE is sent. Retry repeats the GET and opens the preview immediately with
+   the skeleton again.
+7. Edit patches cache: `patchProductUpdate` updates cached lists and, only when an existing
+   `getProduct` detail entry exists for that product, patches that entry to the optimistic product
+   (with the same undo on rollback and re-apply on Retry). It never creates/seeds a detail entry
+   when none exists. A successful server-origin update also dispatches `recordSessionEdit` with
+   the optimistic product; failed/rolled-back attempts do not change the overlay (a previous
+   successful overlay remains) and Retry success records the optimistic product. So previewing A,
+   editing A and saving shows the updated detail on the next preview open with zero GET; editing B
+   without a cached detail leaves no detail entry, so the next preview B open is a cache-miss
+   fetch with skeleton whose fetched server data is then overlaid with B's session values so
+   preview matches the list. The Edit dialog itself remains cache-prefilled with zero
+   `GET /products/{id}` requests; because DummyJSON PUT is echo-only, the cached detail and
+   overlay reflect the optimistic edit until reload/expiry while the server keeps originals.
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor Ops as Operator
+  participant UI as ProductsDirectory and ProductPreviewDialog · React client
+  participant Overlay as Session edits overlay · Redux Toolkit sessionEdits slice
+  participant Cache as Product detail and list cache · RTK Query in Redux
+  participant API as DummyJSON REST API
+  participant Toast as Toast · local React queue
+
+  Ops->>UI: Click eye View product title and remember trigger button
+  alt Session-local product
+    UI-->>Ops: Open preview immediately with cached row values and no HTTP or skeleton
+  else Server product
+    UI->>Cache: Read getProduct id detail cache entry via select
+    alt Fulfilled detail cache hit
+      Cache-->>UI: Return cached detail product
+      UI->>Overlay: Read selectSessionEdit id overlay
+      UI-->>Ops: Open immediately with cached detail merged with session overlay and no GET or skeleton
+    else Cache miss
+      UI->>Overlay: Read selectSessionEdit id overlay
+      UI-->>Ops: Open immediately with ProductPreviewSkeleton aria-busy and Loading product preview status
+      Cache->>API: GET /products/{id}
+      alt Fetch succeeds
+        API-->>Cache: Return raw product mapped with toProduct
+        UI->>Overlay: Read latest session edit overlay
+        UI-->>Ops: Swap skeleton for review sections showing server values overlaid with session edit
+      else Fetch fails
+        API--xCache: Network or HTTP error
+        UI->>UI: Clear loading preview and bump request id
+        Toast-->>Ops: Show Couldn't load product toast for 8 seconds with Retry
+        opt Operator clicks Retry
+          Ops->>UI: Click Retry
+          UI-->>Ops: Reopen preview immediately with skeleton and repeat GET
+        end
+      end
+    end
+  end
+  opt Operator closes with X or Escape during or after loading
+    UI->>UI: Run sheet or dialog closing animation and bump preview request id
+    UI-->>Ops: Ignore late response, unmount dialog and restore focus to eye trigger
+  end
+```
+
 ## 5. External API and query contract
 
 ### 5.1 URL query contract
@@ -774,6 +876,7 @@ in §5.5.
 | `GET /products/search` | none | Query `q` non-empty string, `limit` 12 or 0, `skip` (omitted when `limit=0`) | `200` same page shape | 400, 429, 500, 502, 503, 504, network failure | Read-only, safe. No `sortBy` or `order` is sent to this endpoint. |
 | `GET /products/category/{slug}` | none | Path `slug`; query `limit` 12 or 0, `skip` (omitted when `limit=0`) | `200` same page shape; an unknown slug returns `200` with `products: []`, `total: 0` | 400, 429, 500, 502, 503, 504, network failure | Read-only, safe. No `sortBy` or `order` is sent. |
 | `GET /products/categories` | none | No query | `200` `Category[]` where `Category = { slug: string; name: string; url: string }` (24 items on 2026-12-16) | 429, 500, 502, 503, 504, network failure | Read-only, safe. Cached for the session; retried only by explicit Retry. |
+| `GET /products/{id}` | none | Path `id` integer | `200` the raw `RawProduct` object (`reviews`/meta stripped by `toProduct`) | 400, 404 (`Product with id '{id}' not found`), 429, 500, 502, 503, 504, network failure | Read-only, safe; used by Product preview only for server-origin products, fresh on every open (not reused from cache); never simulated; Edit does not call it |
 | `PUT /products/{id}` | none | Path `id` integer; JSON body `UpdateProductRequest` from §5.5 | `200` the product object with the patched fields echoed | 400, 404 (`Product with id '{id}' not found`), 429, 500, 502, 503, 504, network failure | Echo-only: DummyJSON does not persist writes (verified 2026-12-18: PUT /products/1 returned 200 echoing the submitted title, price and stock while a later GET kept the original values; PUT /products/195 and /products/99999 returned 404 with `Product with id '{id}' not found`). No automatic retry; explicit Retry repeats the full PUT once per click. |
 | `DELETE /products/{id}` | none | Path `id` integer; no body | `200` the deleted product object plus `isDeleted: true` and `deletedOn` | 400, 404, 429, 500, 502, 503, 504, network failure | Echo-only: the product still exists on a later GET. No automatic retry; explicit Retry repeats the DELETE once per click. |
 
@@ -965,14 +1068,17 @@ deviation from the convention's `queries/` example (recorded in §13 and `AGENTS
 | `src/app/products/_components/ProductsPagination.tsx` | Client | Range, adaptive window, Previous/Next, phone compact mode; page clicks dispatch `setPage` to the Redux filters slice. |
 | `src/app/products/_components/ProductsEmptyState.tsx`, `ProductsErrorState.tsx`, `CategoryErrorInline.tsx` | Client | Empty panel with `Clear filters` dispatching `clearFilters()`, list error panel with Retry, inline category error with Retry. |
 | `src/app/products/_components/ProductsListSkeleton.tsx` | Client/shared | Twelve skeleton rows or cards matching the current table/grid/phone layout at exact row heights (64 table row, 96 phone row, 234 card); no raw skeleton divs. |
-| `src/app/products/_components/ProductThumb.tsx`, `BadgeStock.tsx`, `ProductActions.tsx` | Client | Thumbnail-or-initials box, availability badge, pencil/trash icon buttons. |
-| `src/app/products/_components/EditProductDialog.tsx`, `EditProductStepper.tsx`, `EditProductForm.tsx`, `EditProductReview.tsx` | Client | Edit modal/sheet, stepper, RHF + Yup form orchestration, review cards. |
+| `src/app/products/_components/ProductThumb.tsx`, `BadgeStock.tsx`, `ProductActions.tsx` | Client | Thumbnail-or-initials box, availability badge, eye/pencil/trash (View/Edit/Delete) icon buttons. |
+| `src/app/products/_components/EditProductDialog.tsx`, `EditProductStepper.tsx`, `EditProductForm.tsx`, `EditProductReview.tsx`, `ProductPreviewDialog.tsx` | Client | Edit modal/sheet, stepper, RHF + Yup form orchestration, review cards, and read-only preview dialog. |
 | `src/app/products/_components/EditProduct/StepBasicInfo.tsx`, `StepPricingStock.tsx`, `StepShipping.tsx`, `VariationsField.tsx` | Client | Four-step field groups and repeatable variations. |
 | `src/app/products/_components/ConfirmDeleteDialog.tsx` | Client | Delete confirmation dialog. |
 | `src/app/products/_components/ProductsToastViewport.tsx` | Client | Renders the active toast from the FIFO queue; one visible at a time, the next appears after the current dismisses, retries or expires. Each queued error keeps its own Retry callback. |
 | `src/app/products/_hooks/use-products-query-params.ts` | Client hook | Only reader/writer of the query string: parses `useSearchParams` with `url-params.ts`, dispatches `hydrateFromUrl` on initial load and external URL changes, mirrors Redux `filters` changes to the canonical URL with `router.push` for user actions and `router.replace` for sanitisation/clamp; guards hydration against echo; returns `ready` to gate query mounts until initial hydration completes; validates category and clamps page through Redux actions. |
 | `src/app/products/_hooks/use-search-input.ts` | Client hook | Local input draft, 300 ms debounce that dispatches `setSearch`, sync from Redux `filters.search` on hydration/clear, immediate clear dispatching `setSearch("")`. |
 | `src/app/products/_hooks/use-toast-queue.ts` | Client hook | FIFO toast queue: one active toast at a time, each with its own Retry callback and auto-dismiss timer (8 s error, 4 s success). A new toast queues behind the active one rather than replacing it. |
+| `src/app/products/(directory)/_hooks/use-product-preview.ts` | Client hook | Reads fulfilled `getProduct` detail cache by id; lazy `GET /products/{id}` loader with `preferCacheValue: true` for cache misses, mapped through `toProduct`. |
+| `src/app/products/(directory)/_lib/session-preview.ts` | Pure module | Merges a fetched/cached server product with the in-memory session edit overlay (`{ ...serverProduct, ...sessionEdit }`, session values win) for preview reads. |
+| `src/store/session-edits-slice.ts` | Redux slice | Records successful server-origin optimistic edits by product id (`recordSessionEdit`) and selects them for preview (`selectSessionEdit`); in-memory only, resets on reload. |
 | `src/app/products/_lib/url-params.ts`, `query-plan.ts` | Pure modules | Canonical parse/serialize/sanitize and fetch-plan selection; unit-tested without React. |
 | `src/app/products/_lib/edit-product-schema.ts`, `edit-product-defaults.ts`, `availability.ts`, `monogram.ts`, `pagination.ts` | Pure modules | Yup schema; product-to-form defaults; stock/status mapping; initials; adaptive page window. |
 | `src/app/products/_components/ui/Button.tsx`, `Icon.tsx`, `FieldInput.tsx`, `FieldTextarea.tsx`, `FieldSelect.tsx`, `FieldCheckbox.tsx`, `ModalDialog.tsx`, `SegmentedView.tsx`, `Badge.tsx`, `Toast.tsx`, `SkeletonText.tsx`, `SkeletonImage.tsx`, `SkeletonAvatar.tsx`, `SkeletonButton.tsx` | Shared primitives | Domain-agnostic UI primitives used by the route; no domain imports. |
@@ -1181,7 +1287,7 @@ anchored with a 40% ink scrim; desktop category menu width 320px, max-height 320
 | Component file | Visual responsibility | States / notes |
 |---|---|---|
 | `_components/ui/Button.tsx` | Variants Primary (ink-950 bg, white label, radius 12 regular / 10 compact), Secondary (white bg, ink-950 label, warm-200 border), Quiet (no bg, ink label), Ghost (no bg, coral-600 label), Danger (red-500 bg, white label); sizes Regular 148×44 (forms/dialogs), Compact 132×36 (only if a compact action is needed); label 13/18 600 or 12/16 for compact | default, hover, focus-visible coral ring, disabled, loading (disabled with no layout change). Full-width stacked at phone for form actions |
-| `_components/ui/Icon.tsx` | One inline-SVG icon component driven by a name union for the Phase 1 set (search, chevron-down, chevron-left, chevron-right, close, check, table, grid, plus, pencil, trash, alert, filters, sort) | `aria-hidden="true"`; icon-only buttons supply `aria-label`; no third-party icon package |
+| `src/components/Icon.tsx` | One inline-SVG icon component driven by a name union for the Phase 1 set (search, chevron-down, chevron-left, chevron-right, close, check, table, grid, plus, pencil, eye, trash, alert, filters, sort) | `aria-hidden="true"`; icon-only buttons supply `aria-label`; no third-party icon package |
 | `_components/ui/FieldInput.tsx`, `FieldTextarea.tsx`, `FieldSelect.tsx`, `FieldCheckbox.tsx` | 44px control box, radius 12, white surface, warm-300 border, 12px horizontal padding; label 12/16, hint/error line below 11/14; Field/Select uses the custom menu; Field/Checkbox 20×20 box with coral check | Filled/empty/focused/error; error sets a red-500 border and red-500 text, `aria-invalid`, `aria-describedby`; field total height 86px (textarea 134px) and height is stable between hint and error |
 | `_components/ui/ModalDialog.tsx` | Native `<dialog>` wrapper, white surface, radius 24, shadow lg, scrim 40% ink, centered at `md:` (1024px wide form dialog), right sheet on phone; focus trap and restore; Escape closes | Uses `showModal()`, content scrolls inside max 90vh; heading linked with `aria-labelledby`; never traps without a visible close control |
 | `_components/ui/SegmentedView.tsx` | 44px high warm-50 track, active segment white with shadow sm; compact 98×44 icon-only variant with accessible `aria-pressed`/radio semantics and labels `Table view` / `Cards view` | Positions match design: wide 160×44 with text labels; phone compact 98×44; Redux `viewMode` is the only state |
@@ -1189,9 +1295,9 @@ anchored with a 40% ink scrim; desktop category menu width 320px, max-height 320
 | `src/app/products/_components/SearchField.tsx` | Field/Search 44px high, search glyph at left, placeholder `Search products…`, clear glyph when filled; radius 12; filled text 13/18 | Empty and filled states; `aria-label="Search products"`; controlled by `use-search-input` (local draft dispatching `setSearch` after 300 ms; clear dispatches immediately); clear action has accessible name `Clear search` |
 | `CategorySelect.tsx` / `SortSelect.tsx` | Select trigger 44×44 with `aria-haspopup="listbox"`, `aria-expanded` and `aria-controls` pointing to the listbox; value text 13/18, chevron-down; open menu surface white radius 16 shadow md; category menu has top search field (`role="combobox"`, `aria-controls` the listbox), listbox `role="listbox"` `aria-label="Categories"`, options `role="option"` with `aria-selected`, max-height 320, rows 34px at ≥768 and 44px in the phone drawer, selected white pill + coral check; sort menu 220px, six rows, `role="listbox"` `aria-label="Sort by"` with `role="option"` rows | Closed/open; loading/error states for categories; keyboard Up/Down/Home/End/Enter/Escape with active option; choosing commits `setCategory` or `setSort` to Redux filters and the URL mirror pushes; menus close on Escape/outside click and restore trigger focus |
 | `FilterDrawer.tsx` | `<dialog>`-based right sheet 342px wide, 100% height, 40% scrim; two accordion sections Category and Sort by expanded by default, each header a button with `aria-expanded` and `aria-controls`; selected row white pill + coral check; search field for categories (`role="combobox"`) and listbox `role="listbox"`; list capped 250px; footer Apply full-width | Pending local state only: no Redux dispatch, URL write or API until Apply; Apply dispatches changed category/sort actions and the mirror pushes; X/Escape/backdrop discard and restore focus; with no change Apply closes with no navigation |
-| `ProductsTable.tsx` + `ProductsTableHead.tsx` + `ProductTableRow.tsx` | Table card surface white radius 16 shadow sm; head warm-50 radius top 16 height 44 with `PRODUCT`, `CATEGORY`, `PRICE`, `STOCK`, `STATUS` 10/12 600 uppercase, ink-400; rows 64 high with 1px warm-200 divider; Regular row 992 wide: thumb 36×36 at x0, name 13/18 600 x48 w340, SKU 11/14 500 x48 y33, category 13/18 w180 x400, price 13/18 600 x596, stock 13/18 500 x704, status badge 84×22 x800, actions pencil/trash at right; Tablet row 688: same fields at x400→244, price 352, stock 440, badge 488, actions at 600+ | Hover/focus rows; title and SKU single-line ellipsis (`line-clamp-1`); row actions are icon buttons with names `Edit <title>` and `Delete <title>`; no row click navigation; table density chosen by viewport (`≥1024` Regular, `768–1023` Tablet) |
-| `ProductsCardGrid.tsx` + `ProductCard.tsx` | Card surface white radius 16 shadow sm, padding 16, min-height 234; image mat 120 high (width = card width − 32) radius 12 warm-50 at top; actions pill white 88×44 radius pill at top-right of mat containing two 44×44 icon buttons (pencil and trash; `Edit <title>` / `Delete <title>`); name 13/18 600 1-line; meta category 11/14 500 ink-400; price 15/22 700; status badge 84×22 bottom-right aligned with price row | Grid columns 3/2/1 as above; clicking pencil/trash opens edit/delete; card does not navigate; image mat reserves exact height (no CLS) |
-| `ProductTableRow.tsx` phone layout | Row/Product card Surface white radius 16, 358×96, padding 6 top and bottom; thumb 56×56 radius 12 at x12 y14 (or initials 17/22 600); name x80 y13 w162 single-line; meta `Category · SKU` x80 y33 w162; price x80 y55; right column 88px wide from x258: badge y6, stock text `{stock} in stock` y32, two 44×44 icon buttons y48 (pencil, trash); divider not used | Only in `table` mode on phone; `cards` mode uses Card/Product full width; actions never overlap the stock line |
+| `ProductsTable.tsx` + `ProductsTableHead.tsx` + `ProductTableRow.tsx` | Table card surface white radius 16 shadow sm; head warm-50 radius top 16 height 44 with `PRODUCT`, `CATEGORY`, `PRICE`, `STOCK`, `STATUS` 10/12 600 uppercase, ink-400; rows 64 high with 1px warm-200 divider; Regular row 992 wide: thumb 36×36 at x0, name 13/18 600, SKU 11/14 500 below, category, price, stock, status badge 84×22, actions eye/pencil/trash at right; Tablet row 688: same fields with columns fitted for the 132px action group | Hover/focus rows; title and SKU single-line ellipsis (`line-clamp-1`); row actions are three icon buttons with names `View <title>`, `Edit <title>` and `Delete <title>`; no row click navigation; table density chosen by viewport (`≥1024` Regular, `768–1023` Tablet); column percentages `31/12/12.5/6.5/16.5/21.5` at md and `34.5/17/11.5/8/14/15` at lg keep the action cell unclipped (measured at 768/1280) |
+| `ProductsCardGrid.tsx` + `ProductCard.tsx` | Card surface white radius 16 shadow sm, padding 16, min-height 234; image mat 120 high (width = card width − 32) radius 12 warm-50 at top; actions pill white 132×44 radius pill at top-right of mat containing three 44×44 icon buttons (eye, pencil and trash; `View <title>` / `Edit <title>` / `Delete <title>`); name 13/18 600 1-line; meta category 11/14 500 ink-400; price 15/22 700; status badge 84×22 bottom-right aligned with price row | Grid columns 3/2/1 as above; clicking eye/pencil/trash opens preview/edit/delete; card does not navigate; image mat reserves exact height (no CLS) |
+| `ProductTableRow.tsx` phone layout | Row/Product card Surface white radius 16, 358×96, padding 6 top and bottom; thumb 56×56 radius 12 at x12 y14 (or initials 17/22 600); name/meta/price left column truncates against the 132px right column; right column 132px wide from the right edge: badge y6, stock text `{stock} in stock` y32, three 44×44 icon buttons (eye, pencil, trash) in one row at y48; divider not used | Only in `table` mode on phone; `cards` mode uses Card/Product full width; actions never overlap the stock line or text column (measured at 390) |
 | `BadgeStock.tsx` | 84×22 badge radius 8, label 10/12 600 centred, tones: In stock green-100/green-500, Low stock amber-100/amber-500, Out of stock red-100/red-500, Neutral `Saving…`/`Status unknown` warm-50/ink-500. Placement follows design D-3: separate column in table, right side of phone row, bottom-right of card | Badge is independent; when the product is being updated it shows `Saving…` Neutral until settle |
 | `ProductThumb.tsx` | 36×36 (tablet/desktop table), 56×56 (phone row) or card mat 120 high (radius 12) warm-50 box. When `thumbnail` is non-empty and loads, render `next/image` with `fill`, `object-cover`, `alt=""`, `sizes` matching the box, and `onError` switching to fallback; otherwise render initials from R7A at 11/14 600 (row) or 24/30 700 (card) in ink-400 | Missing/empty URL or image load error always falls back to initials; initials never fetch; image box reserves dimensions |
 | `ProductsPagination.tsx` | Desktop/tablet Full 64px row: Range left 12/16 500 ink-500; page buttons 32×32 with active ink-950 bg white label, inactive ink-500; Prev/Next 32×32; screen Mode Single when totalPages=1 with muted arrows; phone Compact 56px with 44×44 page targets. Adaptive window algorithm: `totalPages ≤ 5` → all pages; otherwise always 1 and last, current ±1, ellipsis where gaps >1; e.g. page 1 of 17 → `1 2 3 … 17`; page 5 → `1 … 4 5 6 … 17`. Prev disabled at 1, Next disabled at last | Range string uses en dash `{start}–{end} of {total}`; pager is always mounted at the results bottom. Enabled only for loaded non-empty results; during loading it keeps the last committed range with controls disabled, on empty it shows `0–0 of 0`, on error it keeps the last range disabled. Prev/Next have `aria-label="Previous page"/"Next page"` and all page buttons have `aria-current="page"` on the active page; page clicks dispatch `setPage` and the URL mirror pushes |
@@ -1199,7 +1305,8 @@ anchored with a 40% ink scrim; desktop category menu width 320px, max-height 320
 | `ProductsErrorState.tsx` | Same panel layout: alert icon, title `Couldn't load products`, body `Check your connection and try again.`, Primary `Retry` | `role="alert"`; Retry calls active query refetch |
 | `CategoryErrorInline.tsx` | Inline line near category control: `Couldn't load categories` + link-style `Retry` 13/18 600 coral-600 | Independent from list error; Retry refetches categories only |
 | `ProductsToastViewport.tsx` | Fixed bottom-center, width 342px, 16px above bottom; error dark `ink-950` bg radius 16 shadow lg: alert circle Danger/500 `!`, title white 13/18 600, body ink-300 11/14 500, Secondary `Retry` button; success same dark shell with green check circle, no action; one visible toast at a time from the FIFO queue | `role="alert"` for error, `role="status"` for success; auto-dismiss 8s error / 4s success; Retry dismisses that toast and re-runs its mutation; the next queued toast appears only after the current dismisses, retries or expires; timers cleared on unmount |
-| `EditProductDialog.tsx`, `EditProductStepper.tsx`, `EditProductForm.tsx`, `EditProductReview.tsx`, `EditProduct/Step*.tsx` | Dialog/sheet shell heading `Edit product`; subtitle `<sku> - <category name> - step N of 4` (dialog) / `Step N of 4` + SKU line (sheet); Stepper horizontal 720×28 at ≥768 (numbered circles 28×28, completed check, labels 12/16) or compact 358×30 progress track with `Step N of 4` label above the track at phone; white card padding 24 (form 976 wide) radius 16; fields per §8.6; actions outside card, right-aligned at ≥768, full-width stacked at 390: Step 1 Cancel + Continue; Step 2 Back + Continue; Step 3 Back + Review; Step 4 Back + Save changes. Review three cards with Edit ghost links; Card/Variations uses sunken column list (VARIATION · SKU CODE · EXTRA PRICE); at phone each Review card is full width 358 with label above value and variations stack as full-width rows | Focus trap; Escape/X closes without save; validation and dirty state via RHF; form state lives inside dialog/mounted instance (kept while moving steps); no draft persistence. |
+| `EditProductDialog.tsx`, `EditProductStepper.tsx`, `EditProductForm.tsx`, `EditProductReview.tsx`, `EditProduct/Step*.tsx` | Dialog/sheet shell heading `Edit product`; subtitle `<sku> - <category name> - step N of 4` (dialog) / `Step N of 4` + SKU line (sheet); Stepper horizontal 720×28 at ≥768 (numbered circles 28×28, completed check, labels 12/16) or compact 358×30 progress track with `Step N of 4` label above the track at phone; white card padding 24 (form 976 wide) radius 16; fields per §8.6; actions outside card, right-aligned at ≥768, full-width stacked at 390: Step 1 Cancel + Continue; Step 2 Back + Continue; Step 3 Back + Review; Step 4 Back + Save changes. Review three cards with Edit ghost links; Card/Variations uses sunken column list (VARIATION · SKU CODE · EXTRA PRICE); at phone each Review card is full width 358 with label above value and variations stack as full-width rows | Focus trap; Escape/X closes without save; validation and dirty state via RHF; form state lives inside dialog/mounted instance (kept while moving steps); no draft persistence; prefilled from RTK cache only, zero `GET /products/{id}` |
+| `ProductPreviewDialog.tsx` | Read-only `ModalDialog` shell heading `Product preview`, subtitle `<sku> - <category name>`, close button `Close product preview`, single scrolling body using shared review sections with no stepper/inputs/edit actions; same responsive dialog/sheet geometry and enter/exit animation as Edit | Server-origin product fetches fresh `GET /products/{id}` on every open; session-local renders cached row with zero HTTP; load failure shows toast `Couldn't load product` / `Check your connection and try again.` + Retry; Escape/X closes through the shared closing transition and restores eye trigger focus |
 | `ConfirmDeleteDialog.tsx` | `<dialog>` white 342×196 radius 24 shadow lg, title 20/26 700 `Delete product?`, body 13/18 ink-500 `<title> will be removed from the directory. Past transactions keep their lines.`, actions Cancel (Quiet) + Delete (Danger) side-by-side 143px each; centered at all breakpoints (342 wide) | Focus trap; initial focus on Cancel; Escape/Cancel closes and restores trigger |
 
 **Rows, cards and badges specifics:**
@@ -1587,6 +1694,8 @@ Verification uses Vitest, RTL and MSW unless another method is named.
 36. Global boundaries. A render failure below the root layout shows the route error panel with Try again; a root-layout failure shows src/app/global-error.tsx with its own html/body; an unmatched URL shows src/app/global-not-found.tsx with a link back to /products. None of these boundaries is used for RTK Query request errors.
 37. 3-way sync. After every committed user action (debounced search, category or sort choice, drawer Apply, page change, Clear filters), Redux filters, the mirrored URL query string and the RTK Query request args/cache key agree, with exactly one URL write per action. Initial load, refresh, shared URL and Back/Forward hydrate Redux from the URL and leave URL, Redux and API args agreeing; a deep link sends exactly one list request with hydrated args and no default-args request first. Typing before the 300 ms debounce leaves Redux, URL and API unchanged. Verify via RTL store assertions and MSW request-arg assertions with fake timers.
 
+38. Product preview (owner 20A/21A/22A). Every action group renders eye, pencil, trash in that order with accessible names `View <title>`, `Edit <title>`, `Delete <title>` and 44×44 targets (132×44 group); row/card/phone layouts fit at 390/768/1280 without overflow or overlap. Eye opens `Product preview` dialog immediately with sku/category subtitle or skeleton, all review fields in one scroll view, no stepper/inputs/Edit/Save/Cancel, focus heading, Escape/X close restoring eye focus; server-origin first open on cache miss shows `aria-busy` review-shaped skeleton (`Loading product preview...`) then fresh `GET /products/{id}` values; reopen in-session is a cache hit with zero GET/no skeleton; session-local preview shows cached values immediately with zero HTTP; closing during load ignores late responses; cache-miss failure closes the loading dialog, shows `Couldn't load product` / `Check your connection and try again.` toast with Retry, and Retry reopens immediately with skeleton. Edit flow remains cache-prefilled and sends zero GET; save patches an existing `getProduct` detail cache entry with rollback/Retry but never seeds a missing entry (edit A → preview shows updated detail without GET; edit B → preview cache-miss fetch); successful server-origin edits record an in-memory `sessionEdits` overlay and every preview read (fresh fetched response or cached detail hit) shows `{ ...serverProduct, ...sessionEdit }`, so edited B's preview matches the list despite fetching server data (failed/rolled-back edits do not record; Retry success records); no PUT/DELETE from preview.
+
 ## 11. Test plan
 
 ### Unit tests (Vitest, next to the code they cover)
@@ -1613,7 +1722,9 @@ Verification uses Vitest, RTL and MSW unless another method is named.
 - Sort: all six options; Default removes `sort`; sort keeps page; clamp on smaller total; invalid sort dropped.
 - Pagination: page click, arrows, disabled ends; adaptive window, deep-link clamp, phone compact mode.
 - Drawer: phone pending state, Apply, Close, Escape, backdrop, focus return; no Redux dispatch, URL write or request before Apply; Apply dispatches filter changes and the mirror writes once.
-- Edit form: prefill; each step error; first invalid focus; conditional fragile fields; add and remove variation; duplicate SKU; review cards; focus trap and restore; Escape cancel without PUT.
+- Edit form: prefill; each step error; first invalid focus; conditional fragile fields; add and remove variation; duplicate SKU; review cards; focus trap and restore; Escape cancel without PUT; Edit remains cache-prefilled with zero `GET /products/{id}`.
+- Preview dialog: server-origin cache-miss click opens the dialog immediately with `aria-busy` review skeleton, then swaps to the returned product in all three read-only review sections with no stepper/Edit buttons; second open of the same product uses cached detail with zero GET and no skeleton; edit save patches existing cached detail optimistically with rollback/Retry (edit A → preview updates without GET) and never creates a detail entry when absent (edit B → preview fetches with skeleton); successful server-origin edit records session overlay and every preview read merges server data with session values so edit B preview matches the list and reopen B remains overlaid on cache hits; failed/rollback edits do not overlap and Retry success overlays; session-local preview renders cache with zero GET and no skeleton; closing while loading ignores a late response; cache-miss failed GET closes the loading dialog and shows toast, and Retry reopens immediately with skeleton before recovery; Escape/close restores eye-trigger focus.
+- Action layout: eye, pencil, trash order and names; 132×44 group fits table at 768/1280, card pill, and phone 390 right column without overflow or stock/text overlap.
 - Edit mutation: optimistic update before response; `Saving...` badge; success toast and 4s timer; no request after settle; rollback on server error and on simulated failure; Retry with fresh draw; Retry disabled while pending; one request per attempt; product leaving the active list is removed
 - Delete mutation: dialog focus and copy; optimistic removal before response; success toast; rollback on failure; Retry; page clamp; empty state when the only remaining row is deleted; no refetch.
 - Images: valid thumbnail uses next/image in the reserved box; missing URL, foreign host and image error show the monogram.
@@ -1627,7 +1738,7 @@ Verification uses Vitest, RTL and MSW unless another method is named.
 - Fixtures in `src/testing/fixtures/products.ts` and `categories.ts` match live DummyJSON shapes recorded on 2026-12-16: 24 categories, product fields in section 6 including `reviews` in raw responses, `availabilityStatus`, `thumbnail`, dimensions and meta fields.
 - Handlers live in `src/testing/msw/handlers.ts`; tests assert request URLs and bodies directly. A helper rejects unexpected requests, including any `sortBy` on search or category in client-side cases.
 - Response transform tests assert only section 6 fields survive and that review PII never reaches the Redux state.
-- The contract tests assert the 200 page shape, unknown category empty 200, and 404 for missing product PUT and DELETE, and non-2xx handling for 400, 429, 500, 502, 503 and 504.
+- The contract tests assert the 200 page shape, unknown category empty 200, GET `/products/{id}` 200 raw product / 404 for unknown id, and 404 for missing product PUT and DELETE, and non-2xx handling for 400, 429, 500, 502, 503 and 504.
 
 ### Playwright e2e and axe (chromium, intercepting DummyJSON with fixtures)
 
@@ -1719,6 +1830,9 @@ completes. No task is "implement the feature".
 | frontend-senior | Low | Round-3: title/frontmatter still said `URL-driven search, filters, edit and delete` although URL is now a mirror | Resolved in frontmatter and H1: `Redux-URL synced search, filters, edit and delete` |
 | frontend-senior | Verdict | Round-3 C3C verification: can Phase 1 ship alone without Feature 2/3? | Yes: no Feature 2/3 dependency; C3C revision is internally consistent after the resolved findings above |
 | owner | Major | Public API Integration list specifies `PUT /products/{id}` for update while the implementation and Phase 1/2/3 specs used `PATCH /products/{id}` | Owner directed alignment on 2026-12-18: `updateProduct` now sends `PUT /products/{id}`; MSW/E2E mocks and tests updated; live probe showed `PUT /products/1` 200 sparse echo (no persistence) and `PUT /products/195` / `/products/99999` 404; optimistic cache patch naming, rollback, Retry and session-local no-HTTP behavior unchanged; README, AGENTS and specs 01–03 synced |
+| owner | Major | Fetching `GET /products/{id}` inside the existing Edit dialog would overwrite session-saved optimistic edits because DummyJSON PUT is echo-only | Owner chose a separate read-only Product preview dialog instead (decision 20A): edit stays cache-prefilled with zero GET; new eye button (left of pencil, `View <title>`) opens a no-stepper preview of all create/edit fields; server-origin preview fetches fresh `GET /products/{id}` per open, session-local uses cache; failure uses existing error toast with Retry; 132×44 action group re-measured at 1280/768/390; specs, README, AGENTS and mocks synced |
+| owner | Major | Preview refetched `GET /products/{id}` on every open and edit saves did not update cached detail, causing unnecessary requests and stale preview after an in-session edit | Owner directed RTK Query detail caching (decision 21A): fulfilled `getProduct` cache entry shows immediately with no GET/skeleton; cache miss fetches with skeleton; edit save patches existing detail cache optimistically with undo/Retry but never creates an absent entry; specs, README, AGENTS and cache-patch/product-preview tests synced |
+| owner | Major | Editing server product B without detail cache caused preview cache-miss fetch to replace the optimistic row with server originals, mismatching the list | Owner directed session overlay (decision 22A): successful server-origin edits record optimistic product in in-memory `sessionEdits`; every preview read (fresh GET or cache hit) merges server data with overlay so session values win; edit B still fetches on cache miss; failed edits/rollbacks do not overlay, Retry success overlays; specs, README, AGENTS and slice/preview tests synced |
 
 Convention overrides recorded in this phase (also written to the repo `AGENTS.md` in task 1):
 

@@ -56,6 +56,20 @@ six-command gate above.
   overlay and full-list `limit=0` queries. There is no backend, no authentication, and no
   persistence beyond the localStorage draft and in-memory RTK Query cache; reload resets session
   rows.
+- Product preview (owner 20A/21A): each action group renders eye/pencil/trash (132×44) with names
+  `View <title>`/`Edit <title>`/`Delete <title>`. The eye opens a read-only `Product preview` dialog
+  immediately with the shared all-field review sections and no stepper or edit actions; a fulfilled
+  `getProduct` detail cache entry renders cached data with no GET/no skeleton, while a cache miss
+  shows a review-shaped `aria-busy` skeleton during fresh `GET /products/{id}`. Session-local preview
+  uses cached row with zero HTTP/no skeleton; closing while loading ignores late responses;
+  cache-miss load failure closes the dialog and shows the error Toast with Retry. Edit stays
+  cache-prefilled with zero `GET /products/{id}`; edit save patches an existing `getProduct` detail
+  cache entry optimistically with rollback/Retry but never seeds an absent entry (edit A → preview
+  shows updated detail without GET; edit B → preview fetches); successful server-origin edits
+  record a `sessionEdits` overlay applied over fresh fetched and cached server data so preview
+  matches the list after edit B (failed edits do not overlay; overlay resets on reload). Preview
+  shares Edit's sheet/dialog enter/exit animation and close transition
+  (`use-dialog-close-transition.ts`, 260 ms fallback, reduced-motion immediate close).
 - Session product SKUs follow DummyJSON `CAT-BRD-TITLE-NNN` (first three uppercase letters of
   category/brand/title; `BRD`/`PRD` fallbacks for missing brand/short title; 3-digit session
   sequence). Variation SKUs keep the `SKU-XXX-0000` (`SKU_PATTERN`) rule.

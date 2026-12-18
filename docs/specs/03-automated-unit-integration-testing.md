@@ -300,8 +300,8 @@ sequenceDiagram
    only; `clampPage` reduces when above the maximum and floors/ignores below 1; `clearFilters`
    returns a fresh initial state; `setViewMode` changes and no-ops on the same mode; selectors return
    the slice and page.
-4. **Store wiring.** `makeStore` exposes exactly `filters`, `ui`, `draft`, `api`, and a dispatched
-   filter action changes no other slice (existing `store.test.ts` extended only if a gap exists).
+4. **Store wiring.** `makeStore` exposes exactly `filters`, `ui`, `draft`, `sessionEdits`, `api`, and a
+   dispatched filter action changes no other slice (existing `store.test.ts` extended only if a gap exists).
 5. **Optimistic cache patch rollback.** For each of `patchProductUpdate`, `patchProductDelete`,
    `patchProductCreate`: seed the store's RTK Query `api.queries` entries directly or through the
    existing helper, call the patch, assert the mutated cache (rows, order, totals, category-move
@@ -326,7 +326,7 @@ sequenceDiagram
 sequenceDiagram
   autonumber
   participant T as Slice or hook spec
-  participant S as Redux store (filters, ui, draft, api)
+  participant S as Redux store (filters, ui, draft, sessionEdits, api)
   participant P as Cache patch helper
   participant M as Simulated failure helper
   T->>S: dispatch(slice action) via reducer / store
@@ -439,7 +439,8 @@ sequenceDiagram
 
 ### 5.1 Unchanged DummyJSON endpoints
 
-The Phase 1 and Phase 2 API contract is unchanged. The MSW handlers in
+The Phase 1 and Phase 2 API contract is unchanged, with the owner 20A single-product read added for
+the Product preview dialog. The MSW handlers in
 `src/testing/msw/handlers.ts` already serve every endpoint the app calls:
 
 | Endpoint | Handler behavior | Tests relying on it |
@@ -448,6 +449,7 @@ The Phase 1 and Phase 2 API contract is unchanged. The MSW handlers in
 | `GET https://dummyjson.com/products/search` | Title substring match, pagination, no sort params | Search integration suites |
 | `GET https://dummyjson.com/products/category/:slug` | Category match, pagination, unknown slug → 200 empty | Category integration suites |
 | `GET https://dummyjson.com/products` | Sorted/paginated 194 fixtures (`limit` 12 or 0) | Directory pages, priming |
+| `GET https://dummyjson.com/products/:id` (numeric regex) | Single fixture by id, raw product shape, 404 for unknown id | Preview dialog cache-miss loading skeleton/delayed swap, cache-hit zero GET, edit detail patch/rollback/Retry, edit-without-cache fetch + session overlay merge (preview matches list and remains merged on cache hit), close-during-load and error/Retry tests (server-origin cache miss fetch, session-local not called) |
 | `PUT https://dummyjson.com/products/:id` | Echoes merged body, 404 for unknown id | Edit mutation tests |
 | `DELETE https://dummyjson.com/products/:id` | Echoes product, 404 for unknown id | Delete mutation tests |
 | `POST https://dummyjson.com/products/add` | Records body, returns 201 partial echo | Create handoff, Phase 3 wizard submission |
@@ -733,8 +735,8 @@ storage schema).
 **`ui-slice.test.ts`** — initial `viewMode: "table"`; `setViewMode("cards")`; same mode no-op;
 selector `selectViewMode`.
 
-**`store.test.ts`** — store shape keys are exactly `filters`, `ui`, `draft`, `api`; initial state for
-each slice; dispatching a filter action leaves `ui`/`draft` untouched; independent store per
+**`store.test.ts`** — store shape keys are exactly `filters`, `ui`, `draft`, `sessionEdits`, `api`; initial state for
+each slice (`sessionEdits` is `{ byId: {} }`); dispatching a filter action leaves `ui`/`draft`/`sessionEdits` untouched; independent store per
 `makeStore()` call; draft actions reachable through the composed reducer.
 
 **`cache-patch.test.ts` / `simulated-failure.test.ts`** — optimistic rollback states:
