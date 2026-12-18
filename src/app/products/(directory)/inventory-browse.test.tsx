@@ -285,7 +285,7 @@ describe("products route integration: browse flows", () => {
         page: 1,
       }),
     );
-    expect(await screen.findByText(/^1–12 of/, {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(await screen.findByText(/^1–12 of/, {}, { timeout: 10000 })).toBeInTheDocument();
     expect(nav.push).not.toHaveBeenCalled();
     expect(nav.replace).not.toHaveBeenCalled();
 
@@ -299,10 +299,10 @@ describe("products route integration: browse flows", () => {
         page: 2,
       }),
     );
-    await screen.findByText("13–24 of 194", {}, { timeout: 3000 });
+    await screen.findByText("13–24 of 194", {}, { timeout: 10000 });
     expect(nav.push).not.toHaveBeenCalled();
     expect(nav.replace).not.toHaveBeenCalled();
-  });
+  }, 15000);
 
   it("keeps a failed search URL intact and retries the same query", async () => {
     nav.search = "search=phone&page=1";

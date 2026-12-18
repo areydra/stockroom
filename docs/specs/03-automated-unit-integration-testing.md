@@ -811,18 +811,18 @@ task family (T2–T5). Files with no branches (`product-wizard-variations.ts`, `
   the later row"`), not the implementation detail.
 - No `any`, no non-null assertions, no `/* v8 ignore */`/`/* istanbul ignore */`, no changes to
   app source to make a test easier.
-- Stabilize the observed intermittent full-suite failure in
-  `src/app/products/(directory)/_components/ProductsDirectory.test.tsx`: on 2026-12-18 three
-  full-suite runs each failed one create/delete test in that file with the identical assertion
-  (`getRequestLog()` GET count 5 where the test expects `getsBefore` = 2), across three different
-  tests in the file, while running that file alone passes all 16 tests and one repeat full
-  `npm run test` passed 81 files / 448 tests. Diagnose the two candidates before changing the
-  assertion: (a) in-flight GETs leaked from an earlier test in the same file landing in the request
-  log after the `afterEach` reset under full-suite load, or (b) genuine duplicate list requests
-  during create/delete. If (a), fix the isolation (await settled UI/queries per §8.7 and reset the
-  request log at the start of the test as well as after it) without loosening the expected count;
-  if (b), record a blocking finding and amend this spec instead of touching app code in Phase 3.
-  Record three consecutive full-suite runs as the evidence in task T8.
+- Stabilized in T8 (2026-12-18) the observed intermittent full-suite failure in
+  `src/app/products/(directory)/_components/ProductsDirectory.test.tsx` (GET count 5 where the
+  test expects `getsBefore` = 2): diagnosis confirmed candidate (a) — in-flight GETs leaked from
+  earlier tests in the same file (`GET /products/categories`, `GET /products?limit=12&skip=0`,
+  `GET /products/search?q=phone&limit=12&skip=0`) landed in the request log after the per-test
+  reset under full-suite load. Fix lives in `src/testing/setup.ts`: active `fetch` calls are
+  tracked around the MSW-intercepted fetch, and `afterEach` waits for in-flight requests to settle
+  before resetting handlers and the request log, with the request log also reset in `beforeEach`;
+  the expected GET counts were not loosened. Under coverage parallel load the sibling
+  `inventory-browse.test.tsx` `findByText` waits at lines 288/302 were raised from 3 s to 10 s with
+  a 15 s per-test timeout (assertions unchanged). Evidence: three consecutive full `npm run
+  verify` runs passed (2026-12-18) and the file passes 16/16 in isolation.
 
 ### 8.8 Visual, accessibility and performance
 
@@ -1008,7 +1008,7 @@ runtime code.
 | 6 | Complete MSW handler contract coverage and add the wizard submission integration suite with failure overrides per owner 5A: POST echo/record/no-GET contract, setup guard assertion, blank Step 1 → Step 4 → Save flow, simulated/HTTP/network/priming failures, double-click | `src/testing/msw/handlers.test.ts`, `src/testing/tooling.test.ts` (setup option assertion), `src/app/products/new/inventory-wizard-submit.test.tsx` (new) | AC6, AC7, AC8, AC13 | 1 |
 | 6a | Owner-approved T6a exception (decision 7A): fix the rapid double-click Save defect exposed by T6 — add a synchronous `submittingRef` guard in `useNewProductSubmit` (checked after schema validation before draft write, identity allocation, queue and navigation) so batched clicks allocate one session identity, queue one handoff and navigate once; add the batched double-submit unit test; record the finding in §13 | `src/app/products/new/_hooks/use-new-product-submit.ts`, `src/app/products/new/_hooks/use-new-product-submit.test.tsx`, this spec | AC6, AC7, AC12 (owner-approved exception) | 6 |
 | 7 | Wire the coverage gate and document the testing contract per owner 2A: replace the `test` step in `verify` with `test:coverage`, update scripts/verify assertions, and record the gate, scope, thresholds and no-live-network rule in docs | `package.json`, `src/testing/tooling.test.ts`, `AGENTS.md`, `README.md` | AC10, AC15, AC14 partial | 1 |
-| 8 | Final verification and cleanup: run `npm run verify` (now with coverage), review `coverage/coverage-summary.json` against §6.1–§6.3, close any threshold gap with focused cases inside the owning task's files, stabilize the observed `ProductsDirectory.test.tsx` GET-count flake per §8.7, confirm durations against §9.7 and record three consecutive full-suite runs, remove any leftover scratch output; no new scope | Files with remaining coverage gaps reported by verification, `src/app/products/(directory)/_components/ProductsDirectory.test.tsx` (flake stabilization only), scratch cleanup; no new feature scope | AC3, AC11, AC12, AC13, AC14 | 1–7 |
+| 8 | Final verification and cleanup: run `npm run verify` (now with coverage), review `coverage/coverage-summary.json` against §6.1–§6.3, close any threshold gap with focused cases inside the owning task's files, stabilize the observed `ProductsDirectory.test.tsx` GET-count flake per §8.7, confirm durations against §9.7 and record three consecutive full-suite runs, remove any leftover scratch output; no new scope | Files with remaining coverage gaps reported by verification, `src/testing/setup.ts` (request settling isolation per §8.7), `src/app/products/(directory)/_components/ProductsDirectory.test.tsx` (flake stabilization only — unchanged in final T8 diff because the fix is in setup.ts), `src/app/products/(directory)/inventory-browse.test.tsx` (load timeout only), scratch cleanup; no new feature scope | AC3, AC11, AC12, AC13, AC14 | 1–7 |
 
 Task workflow (approval-gated delivery): each task starts only after its own overview approval; the
 task is worked to green in one pass (for tooling tasks T1/T7, write the failing `tooling.test.ts`
@@ -1046,6 +1046,11 @@ task-gated delivery rules.
 
 | frontend-senior (T6 verification) | Blocking | Rapid double-click on `Save product` (two batched clicks in one act) called `router.push` twice and consumed two session identities: `useNewProductSubmit.handleSubmit` guarded on render-scoped `pendingCreate`/`handoffPending` values that are stale before re-render (line 41), so each click passed, allocated an identity at line 54 and pushed at line 59; `queueCreate` kept only the first handoff | Fixed in T6a per approved decision 7A: added `submittingRef = useRef(false)` in `useNewProductSubmit`, checked in the guard and set after schema validation; new unit test asserts one push, one pending id `-1` and next sequence `-2`; T6 integration suite double-click test passes. §2 amendment, §12 row 6a, AC12 updated on 2026-12-18 |
 
-No unresolved reviewer findings. The T6a double-click defect is fixed and closed. The observed
-`ProductsDirectory.test.tsx` GET-count flake stays open for diagnosis and stabilization in task T8
-as recorded above.
+| frontend-senior (T8 verification) | Major (observed) | Full-suite load failed `ProductsDirectory.test.tsx` GET-count assertions (expected `getsBefore` = 2, received 5; also `requestsBeforeRender` expected 2, received 4) and `inventory-browse.test.tsx:288` timed out waiting for `/^1–12 of/` (3000 ms) when coverage ran at default parallelism. Temporary request-record diagnostics on **2026-12-18** showed the extra records were prior-test GETs (`/products/categories`, `/products?limit=12&skip=0`, `/products/search?q=phone&limit=12&skip=0`), confirming leaked in-flight requests, not duplicate list requests in the asserting tests. Root cause of the leak: RTK Query fetches started in earlier tests were still pending when `afterEach` reset the request log; MSW 3's `server.events` did not forward `request:start`/`request:end` to the test setup, so the first drain attempt waited on nothing. | Fixed in T8: `src/testing/setup.ts` wraps the MSW-intercepted `globalThis.fetch` to count in-flight requests, and `afterEach` yields two idle event-loop turns and waits for active requests (1 s guard) before `server.resetHandlers()` + `resetRequestLog()`; `beforeEach` also resets the request log. `inventory-browse.test.tsx` lines 288/302 `findByText` timeouts raised to 10000 ms and that test's per-test timeout raised to 15000 ms; no assertion or expected count was loosened. Verification: `npx vitest run ProductsDirectory.test.tsx` 16/16 passed; `npm run test` 17–18 s (≤ 30 s) with 86 files / 502 tests; three consecutive full `npm run verify` runs exited 0 (durations 53 s / 65 s / 67 s; coverage runs 40.93 s / 51.63 s / 54.81 s, all ≤ 90 s), totals statements 98.16% (642/654), branches 96.35% (450/467), functions 98.83% (169/171), lines 99.44% (536/539), `found 0 vulnerabilities`, security headers OK. Files changed in T8: `src/testing/setup.ts`, `src/app/products/(directory)/inventory-browse.test.tsx`, this spec; no app runtime code touched. |
+
+No unresolved reviewer findings. The T6a double-click defect is fixed and closed. The
+`ProductsDirectory.test.tsx` GET-count flake is diagnosed as leaked in-flight requests, stabilized
+in `src/testing/setup.ts` with no expected-count loosening, and closed by three consecutive full
+`npm run verify` passes recorded above. The `inventory-browse.test.tsx` load timeout observed under
+coverage parallel runs is fixed with the timing-only change above and passed in all three final
+runs.
