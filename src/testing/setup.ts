@@ -31,8 +31,9 @@ function trackFetch(): void {
   };
 }
 
-async function waitForInFlightRequests(): Promise<void> {
-  if (inFlightRequests === 0) return;
+async function waitForInFlightRequests(deadline: number): Promise<void> {
+  const remaining = deadline - Date.now();
+  if (inFlightRequests === 0 || remaining <= 0) return;
 
   await new Promise<void>((resolve) => {
     const finish = (): void => {
@@ -40,14 +41,16 @@ async function waitForInFlightRequests(): Promise<void> {
       resolve();
     };
     const timer = setTimeout(() => {
-      settleWaiters.splice(settleWaiters.indexOf(finish), 1);
+      const index = settleWaiters.indexOf(finish);
+      if (index >= 0) settleWaiters.splice(index, 1);
       resolve();
-    }, SETTLE_TIMEOUT_MS);
+    }, remaining);
     settleWaiters.push(finish);
   });
 }
 
 async function settleInFlightRequests(): Promise<void> {
+  const deadline = Date.now() + SETTLE_TIMEOUT_MS;
   let idleTurns = 0;
 
   while (idleTurns < 2) {
@@ -59,7 +62,9 @@ async function settleInFlightRequests(): Promise<void> {
       continue;
     }
     idleTurns = 0;
-    await waitForInFlightRequests();
+    if (Date.now() >= deadline) return;
+    await waitForInFlightRequests(deadline);
+    if (Date.now() >= deadline) return;
   }
 }
 
@@ -75,9 +80,12 @@ beforeEach(() => {
 afterEach(async () => {
   cleanup();
   vi.useRealTimers();
-  await settleInFlightRequests();
-  server.resetHandlers();
-  resetRequestLog();
+  try {
+    await settleInFlightRequests();
+  } finally {
+    server.resetHandlers();
+    resetRequestLog();
+  }
 });
 
 afterAll(() => {

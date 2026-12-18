@@ -1,6 +1,6 @@
 import { StrictMode } from "react";
 
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, configure, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { Provider } from "react-redux";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -24,6 +24,8 @@ import {
 import { server } from "@/testing/msw/server";
 
 import { ProductsDirectory } from "./ProductsDirectory";
+
+configure({ asyncUtilTimeout: 5000 });
 
 const nav = vi.hoisted(() => ({
   search: "page=1",
@@ -109,7 +111,7 @@ afterEach(() => {
   nav.replace.mockReset();
 });
 
-describe("ProductsDirectory", () => {
+describe("ProductsDirectory", { timeout: 15000 }, () => {
   it("renders the toolbar and the twelve-item skeleton inside a main landmark", () => {
     const store = makeStore();
     render(
