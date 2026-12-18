@@ -74,7 +74,7 @@ async function advanceFromStepOne(): Promise<void> {
 }
 
 function patchRequests() {
-  return getRequestRecords().filter((record) => record.method === "PATCH");
+  return getRequestRecords().filter((record) => record.method === "PUT");
 }
 
 function deleteRequests() {
@@ -155,7 +155,7 @@ describe("products route integration: local edit flows", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("rolls back a simulated local edit failure, retries locally without PATCH or GET, and reopens with the edited values", async () => {
+  it("rolls back a simulated local edit failure, retries locally without PUT or GET, and reopens with the edited values", async () => {
     const store = await seedSessionStore();
     renderWithStore(<ProductsPage />, { store });
     await screen.findAllByText("Session Glow Lamp");
@@ -211,7 +211,7 @@ describe("products route integration: local edit flows", () => {
     );
   });
 
-  it("removes a locally edited session row from a mismatched category overlay without PATCH or GET", async () => {
+  it("removes a locally edited session row from a mismatched category overlay without PUT or GET", async () => {
     vi.spyOn(Math, "random").mockReturnValue(0.99);
     const store = await seedSessionStore();
     resetRequestLog();

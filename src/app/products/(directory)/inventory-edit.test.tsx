@@ -62,7 +62,7 @@ afterEach(() => {
 });
 
 describe("products route integration: edit flows", () => {
-  it("keeps validation errors in step 1 and closes with Escape without a PATCH", async () => {
+  it("keeps validation errors in step 1 and closes with Escape without a PUT", async () => {
     const { store } = renderRoute();
     const { trigger, dialog } = await openEditFor("Essence Mascara Lash Princess");
 
@@ -80,15 +80,15 @@ describe("products route integration: edit flows", () => {
       expect(screen.queryByRole("dialog", { name: "Edit product" })).not.toBeInTheDocument();
     });
     expect(document.activeElement).toBe(trigger);
-    expect(getRequestLog().filter((entry) => entry.startsWith("PATCH"))).toHaveLength(0);
+    expect(getRequestLog().filter((entry) => entry.startsWith("PUT"))).toHaveLength(0);
   });
 
-  it("rolls back a simulated edit failure and sends one PATCH for rapid Retry clicks", async () => {
+  it("rolls back a simulated edit failure and sends one PUT for rapid Retry clicks", async () => {
     vi.spyOn(Math, "random").mockReturnValue(0.1);
     let releasePatch: (() => void) | null = null;
     let patchBody: unknown = null;
     server.use(
-      http.patch(`${API_ORIGIN}/products/:id`, async ({ request, params }) => {
+      http.put(`${API_ORIGIN}/products/:id`, async ({ request, params }) => {
         patchBody = await request.json();
         recordRequest(request, patchBody);
         await new Promise<void>((resolve) => {
@@ -115,7 +115,7 @@ describe("products route integration: edit flows", () => {
     expect(within(errorToast).getByText("Rolled back to the previous values.")).toBeInTheDocument();
     expect(screen.getAllByText(oldTitle).length).toBeGreaterThan(0);
     expect(screen.queryByText("Essence Retry Title")).not.toBeInTheDocument();
-    expect(getRequestLog().filter((entry) => entry.startsWith("PATCH"))).toHaveLength(0);
+    expect(getRequestLog().filter((entry) => entry.startsWith("PUT"))).toHaveLength(0);
 
     vi.mocked(Math.random).mockReturnValue(0.99);
     const retry = within(errorToast).getByRole("button", { name: "Retry" });
@@ -126,9 +126,9 @@ describe("products route integration: edit flows", () => {
 
     await waitFor(() => expect(retry).toBeDisabled());
     await waitFor(() => {
-      expect(getRequestRecords().filter((record) => record.method === "PATCH")).toHaveLength(1);
+      expect(getRequestRecords().filter((record) => record.method === "PUT")).toHaveLength(1);
     });
-    expect(getRequestRecords().filter((record) => record.method === "PATCH")).toHaveLength(1);
+    expect(getRequestRecords().filter((record) => record.method === "PUT")).toHaveLength(1);
     expect(patchBody).toMatchObject({
       title: "Essence Retry Title",
       brand: "Essence",
@@ -149,7 +149,7 @@ describe("products route integration: edit flows", () => {
     expect(await screen.findByText("Product updated")).toBeInTheDocument();
     expect(await screen.findByText("Essence Retry Title - $9.99")).toBeInTheDocument();
     expect(screen.getAllByText("Essence Retry Title").length).toBeGreaterThan(0);
-    expect(getRequestLog().filter((entry) => entry.startsWith("PATCH"))).toHaveLength(1);
+    expect(getRequestLog().filter((entry) => entry.startsWith("PUT"))).toHaveLength(1);
     expect(getRequestLog().filter((entry) => entry.startsWith("GET"))).toHaveLength(getsBeforeSave);
     expect(store.getState().filters).toEqual({ search: "", category: null, sort: null, page: 1 });
   });
@@ -157,7 +157,7 @@ describe("products route integration: edit flows", () => {
   it("rolls back an HTTP 500 edit failure to the snapshot values", async () => {
     vi.spyOn(Math, "random").mockReturnValue(0.99);
     server.use(
-      http.patch(`${API_ORIGIN}/products/:id`, ({ request }) => {
+      http.put(`${API_ORIGIN}/products/:id`, ({ request }) => {
         recordRequest(request);
         return HttpResponse.json({ message: "boom" }, { status: 500 });
       }),
@@ -174,7 +174,7 @@ describe("products route integration: edit flows", () => {
     expect(within(alert).getByText("Couldn't update product")).toBeInTheDocument();
     expect(screen.getAllByText(oldTitle).length).toBeGreaterThan(0);
     expect(screen.queryByText("Essence HTTP Failure")).not.toBeInTheDocument();
-    expect(getRequestLog().filter((entry) => entry.startsWith("PATCH"))).toHaveLength(1);
+    expect(getRequestLog().filter((entry) => entry.startsWith("PUT"))).toHaveLength(1);
     expect(store.getState().filters.page).toBe(1);
   });
 
@@ -200,6 +200,6 @@ describe("products route integration: edit flows", () => {
       expect(after?.total).toBe((before?.total ?? 0) - 1);
     });
     expect(screen.queryByText(oldTitle)).not.toBeInTheDocument();
-    expect(getRequestLog().filter((entry) => entry.startsWith("PATCH"))).toHaveLength(1);
+    expect(getRequestLog().filter((entry) => entry.startsWith("PUT"))).toHaveLength(1);
   });
 });

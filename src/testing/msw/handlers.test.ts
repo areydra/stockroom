@@ -43,16 +43,16 @@ describe("MSW contract handlers", () => {
     expect(body.total).toBe(0);
   });
 
-  it("records structured PATCH request bodies and returns 404 for unknown ids", async () => {
+  it("records structured PUT request bodies and returns 404 for unknown ids", async () => {
     const patchResponse = await fetch(`${API_ORIGIN}/products/1`, {
-      method: "PATCH",
+      method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ title: "Updated canary", price: 12.5 }),
     });
     expect(patchResponse.status).toBe(200);
     expect(getRequestRecords()).toEqual([
       {
-        method: "PATCH",
+        method: "PUT",
         pathname: "/products/1",
         search: "",
         body: { title: "Updated canary", price: 12.5 },
@@ -61,7 +61,7 @@ describe("MSW contract handlers", () => {
 
     resetRequestLog();
     const missingPatch = await fetch(`${API_ORIGIN}/products/99999`, {
-      method: "PATCH",
+      method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ title: "Missing" }),
     });

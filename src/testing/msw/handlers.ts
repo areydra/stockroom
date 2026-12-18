@@ -114,7 +114,7 @@ export const handlers = [
     const sorted = sortList(PRODUCT_FIXTURES, params);
     return HttpResponse.json(paginate(sorted, params));
   }),
-  http.patch(`${API_ORIGIN}/products/:id`, async ({ request, params }) => {
+  http.put(`${API_ORIGIN}/products/:id`, async ({ request, params }) => {
     const body = (await request.json()) as Record<string, unknown>;
     recordRequest(request, body);
     const id = Number(params.id);

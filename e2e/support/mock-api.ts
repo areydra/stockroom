@@ -119,7 +119,7 @@ export async function installMockApi(
       search: url.search,
     };
 
-    if (method === "PATCH" && /^\/products\/\d+$/.test(url.pathname)) {
+    if (method === "PUT" && /^\/products\/\d+$/.test(url.pathname)) {
       const body = (await request.postDataJSON()) as Record<string, unknown>;
       record.body = body;
       controls.records.push(record);

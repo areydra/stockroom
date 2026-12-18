@@ -49,7 +49,7 @@ function requestsOf(api: Awaited<ReturnType<typeof seedSession>>, method: string
 test.describe("session product edit and delete flows", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
-  test("edits a created session row locally with prefill, validation, no PATCH and reopen state", async ({
+  test("edits a created session row locally with prefill, validation, no PUT and reopen state", async ({
     page,
   }) => {
     const api = await seedSession(page);
@@ -95,7 +95,7 @@ test.describe("session product edit and delete flows", () => {
     await expect(successToast).toContainText("Session Glow Lamp Pro - $29.99");
     await expect(table.getByText("Session Glow Lamp Pro")).toBeVisible();
     await expect(table.getByText(SESSION_TITLE, { exact: true })).toHaveCount(0);
-    expect(requestsOf(api, "PATCH")).toHaveLength(0);
+    expect(requestsOf(api, "PUT")).toHaveLength(0);
     expect(requestsOf(api, "DELETE")).toHaveLength(0);
     expect(requestsOf(api, "GET")).toHaveLength(getsBefore);
 
@@ -105,7 +105,7 @@ test.describe("session product edit and delete flows", () => {
     await expect(dialog).toBeHidden();
   });
 
-  test("rolls back a failed local edit and completes Retry without PATCH or GET", async ({
+  test("rolls back a failed local edit and completes Retry without PUT or GET", async ({
     page,
   }) => {
     const api = await seedSession(page);
@@ -126,7 +126,7 @@ test.describe("session product edit and delete flows", () => {
     await expect(dialog).toBeHidden();
     await expect(table.getByText(SESSION_TITLE, { exact: true })).toBeVisible();
     await expect(table.getByText("Session Glow Lamp Fail", { exact: true })).toHaveCount(0);
-    expect(requestsOf(api, "PATCH")).toHaveLength(0);
+    expect(requestsOf(api, "PUT")).toHaveLength(0);
     expect(requestsOf(api, "GET")).toHaveLength(getsBefore);
 
     await setRandom(page, 0.99);
@@ -140,11 +140,11 @@ test.describe("session product edit and delete flows", () => {
     await expect(successToast).toBeVisible();
     await expect(table.getByText("Session Glow Lamp Fail", { exact: true })).toBeVisible();
     await expect(table.getByText(SESSION_TITLE, { exact: true })).toHaveCount(0);
-    expect(requestsOf(api, "PATCH")).toHaveLength(0);
+    expect(requestsOf(api, "PUT")).toHaveLength(0);
     expect(requestsOf(api, "GET")).toHaveLength(getsBefore);
   });
 
-  test("removes a category-edited session row from the mismatched overlay without PATCH or GET", async ({
+  test("removes a category-edited session row from the mismatched overlay without PUT or GET", async ({
     page,
   }) => {
     const api = await seedSession(page);
@@ -178,7 +178,7 @@ test.describe("session product edit and delete flows", () => {
     const successToast = page.locator('[role="status"]').filter({ hasText: "Product updated" });
     await expect(successToast).toBeVisible();
     await expect(table.getByText(SESSION_TITLE)).toHaveCount(0);
-    expect(requestsOf(api, "PATCH")).toHaveLength(0);
+    expect(requestsOf(api, "PUT")).toHaveLength(0);
     expect(requestsOf(api, "DELETE")).toHaveLength(0);
     expect(requestsOf(api, "GET")).toHaveLength(getsBeforeEdit);
   });

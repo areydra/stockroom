@@ -60,7 +60,7 @@ test.describe("inventory wizard flows", () => {
       hazardousMaterialDisclaimer: true,
       specialShippingNotes: "Packed in foam and double-boxed.",
     });
-    expect(api.records.filter((record) => record.method === "PATCH")).toHaveLength(0);
+    expect(api.records.filter((record) => record.method === "PUT")).toHaveLength(0);
     expect(api.records.filter((record) => record.method === "DELETE")).toHaveLength(0);
     expect(api.records.filter((record) => record.method === "GET")).toHaveLength(getsBeforeSave);
 

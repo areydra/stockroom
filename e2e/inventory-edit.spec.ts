@@ -56,17 +56,15 @@ test.describe("inventory edit flow", () => {
     await expect(dialog).toBeHidden();
     await expect(page.getByText("Essence Mascara Updated")).toBeVisible();
     await expect(page.getByText("Saving…")).toBeVisible();
-    await expect
-      .poll(() => api.records.filter((record) => record.method === "PATCH").length)
-      .toBe(1);
+    await expect.poll(() => api.records.filter((record) => record.method === "PUT").length).toBe(1);
 
     const successToast = page.locator('[role="status"]').filter({ hasText: "Product updated" });
     await expect(successToast).toBeVisible();
     await expect(successToast).toContainText("Essence Mascara Updated - $9.99");
     await expect(page.getByText("Saving…")).toHaveCount(0);
-    expect(api.records.filter((record) => record.method === "PATCH")).toHaveLength(1);
+    expect(api.records.filter((record) => record.method === "PUT")).toHaveLength(1);
     expect(api.records.filter((record) => record.method === "GET")).toHaveLength(getsBefore);
-    expect(api.records.find((record) => record.method === "PATCH")?.body).toMatchObject({
+    expect(api.records.find((record) => record.method === "PUT")?.body).toMatchObject({
       title: "Essence Mascara Updated",
       category: "beauty",
       requiresSpecialHandling: false,
@@ -94,20 +92,18 @@ test.describe("inventory edit flow", () => {
     await expect(errorToast).toContainText("Rolled back to the previous values.");
     await expect(page.getByRole("table").getByText(ORIGINAL_TITLE)).toBeVisible();
     await expect(page.getByText("Essence Retry Title")).toHaveCount(0);
-    expect(api.records.filter((record) => record.method === "PATCH")).toHaveLength(0);
+    expect(api.records.filter((record) => record.method === "PUT")).toHaveLength(0);
 
     await setRandom(page, 0.99);
     const retry = errorToast.getByRole("button", { name: "Retry" });
     await retry.click();
     await expect(retry).toBeDisabled();
-    await expect
-      .poll(() => api.records.filter((record) => record.method === "PATCH").length)
-      .toBe(1);
+    await expect.poll(() => api.records.filter((record) => record.method === "PUT").length).toBe(1);
 
     const successToast = page.locator('[role="status"]').filter({ hasText: "Product updated" });
     await expect(successToast).toBeVisible();
     await expect(successToast).toContainText("Essence Retry Title - $9.99");
     await expect(page.getByRole("table").getByText("Essence Retry Title")).toBeVisible();
-    expect(api.records.filter((record) => record.method === "PATCH")).toHaveLength(1);
+    expect(api.records.filter((record) => record.method === "PUT")).toHaveLength(1);
   });
 });

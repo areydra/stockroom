@@ -264,7 +264,7 @@ describe("ProductsDirectory", { timeout: 15000 }, () => {
     vi.spyOn(Math, "random").mockReturnValue(0.99);
     let releasePatch: (() => void) | null = null;
     server.use(
-      http.patch(`${API_ORIGIN}/products/:id`, async ({ request, params }) => {
+      http.put(`${API_ORIGIN}/products/:id`, async ({ request, params }) => {
         recordRequest(request);
         await new Promise<void>((resolve) => {
           releasePatch = resolve;
@@ -312,7 +312,7 @@ describe("ProductsDirectory", { timeout: 15000 }, () => {
 
     expect(await screen.findByText("Product updated")).toBeInTheDocument();
     expect(screen.getByText("Essence Mascara Updated - $9.99")).toBeInTheDocument();
-    expect(getRequestLog().filter((entry) => entry.startsWith("PATCH"))).toHaveLength(1);
+    expect(getRequestLog().filter((entry) => entry.startsWith("PUT"))).toHaveLength(1);
     expect(getRequestLog().filter((entry) => entry.startsWith("GET"))).toHaveLength(getsBeforeEdit);
   });
 

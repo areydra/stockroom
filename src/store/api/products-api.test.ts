@@ -169,7 +169,7 @@ describe("toDeleteProductResponse", () => {
 });
 
 describe("toUpdateProductResponse", () => {
-  it("normalizes the sparse PATCH echo without requiring dimensions or sku", () => {
+  it("normalizes the sparse PUT echo without requiring dimensions or sku", () => {
     expect(
       toUpdateProductResponse(
         { id: 1, title: "Test", price: 12.5, reviews: [{ reviewerEmail: "secret@example.com" }] },

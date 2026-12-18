@@ -215,7 +215,7 @@ export const productsApi = createApi({
 
         const result = await baseQuery({
           url: `/products/${id}`,
-          method: "PATCH",
+          method: "PUT",
           body: changes,
         });
 

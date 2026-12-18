@@ -209,7 +209,7 @@ describe("useProductMutations — create", () => {
 });
 
 describe("useProductMutations — session-local edit and delete", () => {
-  it("updates a session-local product without PATCH and announces the new values", async () => {
+  it("updates a session-local product without PUT and announces the new values", async () => {
     vi.spyOn(Math, "random").mockReturnValue(0.99);
     const store = makeStore();
     await preloadPage(store);
@@ -235,11 +235,11 @@ describe("useProductMutations — session-local edit and delete", () => {
     expect(updated?.title).toBe("Session Lamp Edited");
     expect(updated?.price).toBe(59.5);
     expect(updated?.isSessionLocal).toBe(true);
-    expect(getRequestLog().filter((entry) => entry.startsWith("PATCH"))).toHaveLength(0);
+    expect(getRequestLog().filter((entry) => entry.startsWith("PUT"))).toHaveLength(0);
     expect(getRequestLog().filter((entry) => entry.startsWith("GET"))).toHaveLength(0);
   });
 
-  it("rolls back a failed session-local update, then retries locally without PATCH", async () => {
+  it("rolls back a failed session-local update, then retries locally without PUT", async () => {
     vi.spyOn(Math, "random").mockReturnValue(0.1);
     const store = makeStore();
     await preloadPage(store);
@@ -265,7 +265,7 @@ describe("useProductMutations — session-local edit and delete", () => {
     expect(rolledBack?.title).toBe("Session Lamp");
     expect(rolledBack?.price).toBe(49.99);
     expect(rolledBack?.isSessionLocal).toBe(true);
-    expect(getRequestLog().filter((entry) => entry.startsWith("PATCH"))).toHaveLength(0);
+    expect(getRequestLog().filter((entry) => entry.startsWith("PUT"))).toHaveLength(0);
 
     vi.mocked(Math.random).mockReturnValue(0.99);
     act(() => {
@@ -277,7 +277,7 @@ describe("useProductMutations — session-local edit and delete", () => {
     });
     const retried = cachedPage(store).products.find((item) => item.id === product.id);
     expect(retried?.title).toBe("Session Lamp Edited");
-    expect(getRequestLog().filter((entry) => entry.startsWith("PATCH"))).toHaveLength(0);
+    expect(getRequestLog().filter((entry) => entry.startsWith("PUT"))).toHaveLength(0);
   });
 
   it("deletes a session-local product without DELETE and restores total", async () => {
@@ -339,7 +339,7 @@ describe("useProductMutations — session-local edit and delete", () => {
 });
 
 describe("useProductMutations — API products stay networked", () => {
-  it("sends PATCH for an API product edit", async () => {
+  it("sends PUT for an API product edit", async () => {
     vi.spyOn(Math, "random").mockReturnValue(0.99);
     const store = makeStore();
     await preloadPage(store);
@@ -360,7 +360,7 @@ describe("useProductMutations — API products stay networked", () => {
     await waitFor(() => {
       expect(result.current.toast.active?.title).toBe("Product updated");
     });
-    expect(getRequestLog().filter((entry) => entry.startsWith("PATCH"))).toHaveLength(1);
+    expect(getRequestLog().filter((entry) => entry.startsWith("PUT"))).toHaveLength(1);
   });
 
   it("sends DELETE for an API product delete", async () => {
